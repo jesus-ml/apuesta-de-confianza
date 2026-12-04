@@ -11,6 +11,11 @@ Se califica con la regla de Brier: `puntos = 100 · (1 − (confianza − aciert
 | 90 % | 99 | 19 |
 | 100 % | 100 | 0 |
 
+## Dos modos
+
+- **En vivo:** el profesor lanza cada pregunta desde su panel y todos responden al mismo tiempo.
+- **Tarea (a su ritmo):** para quien no puede estar en la videollamada y jugar a la vez. El profesor elige el banco, el tiempo por pregunta (o «Sin límite») y la fecha de cierre, y comparte el enlace, que ya trae el código (`?c=CODIGO`). Cada alumno responde cuando pueda: el cronómetro de cada pregunta empieza cuando toca «Empezar», y la regla de la base de datos rechaza respuestas fuera de tiempo o después del cierre. El panel muestra el avance de cada alumno; al final el profesor publica los resultados y aparecen el ranking, la curva de calibración y el CSV, igual que en vivo.
+
 ## Páginas
 
 - `index.html` — vista del **alumno** (el enlace que se comparte).

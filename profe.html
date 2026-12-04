@@ -132,6 +132,22 @@
   .dock .btn.principal { padding: 0 1.8em; font-size: 1.05em; }
   .dock .tecla { font-size: .72em; opacity: .6; border: 1px solid currentColor; border-radius: 6px; padding: 1px 6px; margin-left: 4px; }
   .dock .icono { width: 54px; padding: 0; }
+  /* Modo tarea */
+  .modos { display: inline-flex; gap: 4px; padding: 5px; border-radius: 12px; }
+  .modos button { height: 44px; padding: 0 1.2em; border-radius: 8px; color: var(--soft); font-weight: 600; }
+  .modos button[aria-pressed="true"] { background: rgba(42, 91, 255, .35); color: var(--ink); }
+  .cierre { display: inline-flex; align-items: center; gap: 10px; padding: 5px 14px; border-radius: 12px; color: var(--soft); }
+  .cierre input { background: transparent; border: 0; color: var(--ink); font: inherit; font-weight: 600; min-height: 44px; color-scheme: dark; }
+  .tarea-vista { display: grid; grid-template-columns: .9fr 1.1fr; gap: 26px; }
+  .avance { padding: 26px 28px; }
+  .avance h2 { font-size: 1.6em; margin-bottom: .3em; }
+  .avance table { width: 100%; border-collapse: collapse; font-size: .95em; }
+  .avance th { text-align: left; color: var(--dim); font-weight: 600; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+  .avance td { padding: 9px 6px; border-bottom: 1px solid rgba(170, 190, 255, .06); }
+  .avance td.n { text-align: right; font-family: var(--f-num); font-weight: 700; white-space: nowrap; }
+  .avance .riel { height: 6px; border-radius: 3px; background: rgba(170, 190, 255, .1); overflow: hidden; min-width: 80px; }
+  .avance .riel i { display: block; height: 100%; background: var(--led); }
+  @media (max-width: 1100px) { .tarea-vista { grid-template-columns: 1fr; } }
   @media (max-width: 1100px) { .escenario, .sala, .final { grid-template-columns: 1fr; } .entrada .gigante { font-size: 6em; } }
 </style>
 </head>
@@ -147,6 +163,11 @@
   <section id="v-config" class="vista config">
     <h1>Prepara la <span>partida</span></h1>
     <p>Elige el banco de preguntas y el tiempo para responder. Al crear la partida aparece el código para que el grupo entre desde el celular.</p>
+    <div class="ajustes" style="margin-bottom:22px">
+      <div class="modos glass" role="group" aria-label="Modo"><button id="m-vivo" aria-pressed="true">En vivo</button><button id="m-tarea" aria-pressed="false">Tarea (a su ritmo)</button></div>
+      <label class="cierre glass oculto" id="cierre-box">Cierra <input type="datetime-local" id="cierre"></label>
+    </div>
+    <p id="m-nota" class="soft oculto" style="margin-top:-8px">En modo tarea cada alumno responde cuando pueda, sin videollamada. El tiempo por pregunta empieza cuando el alumno toca «Empezar»; con «Sin límite» no hay cronómetro. Las respuestas correctas se publican al final.</p>
     <div class="bancos" id="bancos"></div>
     <div class="ajustes">
       <div class="stepper glass" aria-label="Segundos por pregunta">
@@ -170,6 +191,17 @@
       <div class="cuenta" id="n-jug">0<small>conectados</small></div>
       <div class="chips" id="chips"></div>
     </div>
+  </section>
+
+  <!-- Tarea -->
+  <section id="v-tarea" class="vista tarea-vista oculto">
+    <div class="glass entrada">
+      <div class="et">CÓDIGO DE LA TAREA</div>
+      <div class="gigante led" id="t-codigo"></div>
+      <div class="url" id="t-url"></div>
+      <div class="fila"><div id="t-qr" style="background:#fff;padding:10px;border-radius:18px;width:172px;height:172px;flex:none"></div><p id="t-info"></p></div>
+    </div>
+    <div class="glass avance"><h2>Avance</h2><div id="t-tabla"></div></div>
   </section>
 
   <!-- Pregunta -->
@@ -231,7 +263,7 @@ const SVG = {
   revelar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
 };
 
-let uid, codigo, banco, bancoIdx = 0, dur = BANCOS[0].segundos || 40;
+let uid, codigo, banco, bancoIdx = 0, dur = BANCOS[0].segundos || 40, modo = "vivo", cierre = 0, inicios = {};
 let estado = null, jugadores = {}, respuestas = {}, jugadoresRaw = {}, respuestasRaw = {}, conectados = {}, claves = {}, timer = null, verVotos = true, qRender = null, principal = null;
 
 // Luz que sigue al cursor sobre el vidrio
@@ -254,8 +286,20 @@ function pintarBancos() {
     </button>`).join("");
   $("bancos").querySelectorAll(".banco").forEach((el) => el.onclick = () => { bancoIdx = +el.dataset.i; dur = BANCOS[bancoIdx].segundos || 40; pintarBancos(); pintarDur(); });
 }
-const pintarDur = () => { $("dur-out").textContent = `${dur} segundos`; };
-$("menos").onclick = () => { dur = Math.max(10, dur - 5); pintarDur(); };
+const pintarDur = () => { $("dur-out").textContent = dur ? `${dur} segundos` : "Sin límite"; };
+$("menos").onclick = () => { dur = modo === "tarea" ? (dur <= 10 ? 0 : dur - 5) : Math.max(10, dur - 5); pintarDur(); };
+$("mas").addEventListener("click", () => { if (dur === 5) { dur = 10; pintarDur(); } });
+function ponerModo(m) {
+  modo = m;
+  $("m-vivo").setAttribute("aria-pressed", m === "vivo"); $("m-tarea").setAttribute("aria-pressed", m === "tarea");
+  $("cierre-box").classList.toggle("oculto", m !== "tarea"); $("m-nota").classList.toggle("oculto", m !== "tarea");
+  $("b-crear").textContent = m === "tarea" ? "Crear tarea" : "Crear partida";
+  if (m === "vivo" && dur < 10) dur = BANCOS[bancoIdx].segundos || 40;
+  pintarDur();
+}
+$("m-vivo").onclick = () => ponerModo("vivo");
+$("m-tarea").onclick = () => ponerModo("tarea");
+{ const d = new Date(Date.now() + 24 * 3600e3); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); $("cierre").value = d.toISOString().slice(0, 16); }
 $("mas").onclick = () => { dur = Math.min(180, dur + 5); pintarDur(); };
 pintarBancos(); pintarDur();
 
@@ -288,10 +332,14 @@ $("b-crear").onclick = async () => {
     const b = BANCOS[bancoIdx];
     let c, intentos = 0;
     do { c = nuevoCodigo(); intentos++; } while ((await get(ref(db, `partidas/${c}/owner`))).exists() && intentos < 10);
+    const tarea = modo === "tarea";
+    const fin = tarea ? new Date($("cierre").value).getTime() : 0;
+    if (tarea && !(fin > Date.now() + 60e3)) throw new Error("La fecha de cierre tiene que ser en el futuro.");
     await set(ref(db, `partidas/${c}`), {
       owner: uid, creada: serverTimestamp(), banco: b.id, dur,
       preguntas: b.preguntas.map((p) => ({ texto: p.texto, opciones: p.opciones })),
-      estado: { fase: "lobby", qk: "-1", t0: 0, dur }
+      estado: { fase: tarea ? "tarea" : "lobby", qk: "-1", t0: 0, dur },
+      ...(tarea ? { modo: "tarea", cierre: fin } : {})
     });
     try { localStorage.setItem("apuesta-profe", JSON.stringify({ codigo: c, banco: bancoIdx })); } catch (e) {}
     abrir(c, b);
@@ -316,6 +364,9 @@ function abrir(c, b) {
   onValue(ref(db, `partidas/${c}/respuestas`), (s) => { respuestasRaw = s.val() || {}; normalizar(); pintar(); });
   onValue(ref(db, `partidas/${c}/conectados`), (s) => { conectados = s.val() || {}; pintar(); });
   onValue(ref(db, `partidas/${c}/claves`), (s) => { claves = s.val() || {}; pintar(); });
+  onValue(ref(db, `partidas/${c}/modo`), (s) => { modo = s.val() || "vivo"; pintar(); });
+  onValue(ref(db, `partidas/${c}/cierre`), (s) => { cierre = s.val() || 0; pintar(); });
+  onValue(ref(db, `partidas/${c}/inicios`), (s) => { inicios = s.val() || {}; pintar(); });
 }
 
 /* ---------- Jugadores que regresan desde otro dispositivo ----------
@@ -385,7 +436,7 @@ addEventListener("keydown", (e) => {
 });
 
 /* ---------- Pintado ---------- */
-const VISTAS = ["v-sala", "v-escenario", "v-ranking", "v-final"];
+const VISTAS = ["v-sala", "v-tarea", "v-escenario", "v-ranking", "v-final"];
 let vistaActual = null;
 function ver(v) { if (vistaActual === v) return; vistaActual = v; VISTAS.forEach((x) => $(x).classList.toggle("oculto", x !== v)); }
 
@@ -395,6 +446,7 @@ function pintar() {
   $("codigo-mini").classList.toggle("oculto", f === "lobby");
   if (f !== "pregunta") { clearInterval(timer); timer = null; }
 
+  if (f === "tarea") return pintarTarea();
   if (f === "lobby") {
     const uids = Object.keys(jugadores);
     $("n-jug").innerHTML = `<span class="led">${uids.length}</span><small>${uids.length === 1 ? "conectado" : "conectados"}</small>`;
@@ -417,6 +469,32 @@ function pintar() {
           { txt: "Nueva partida", fn: () => { try { localStorage.removeItem("apuesta-profe"); } catch (e) {} location.reload(); } }, ...extra]);
     return ver("v-final");
   }
+}
+
+/* ---------- Modo tarea ---------- */
+let tareaQR = false, armadoPublicar = 0;
+async function publicar() {
+  const cl = {}, ex = {};
+  banco.preguntas.forEach((p, i) => { cl[i] = p.correcta; ex[i] = p.explicacion || ""; });
+  await update(ref(db, `partidas/${codigo}`), { claves: cl, explicaciones: ex, "estado/fase": "fin" });
+}
+function pintarTarea() {
+  const n = nPreg(), url = new URL("./?c=" + codigo, location.href).href, abierta = !cierre || ahoraServidor() < cierre;
+  $("t-codigo").textContent = codigo;
+  $("t-url").textContent = url.replace(/^https?:\/\//, "");
+  if (!tareaQR) { tareaQR = true; $("t-qr").innerHTML = ""; try { new QRCode($("t-qr"), { text: url, width: 152, height: 152, colorDark: "#050b30", colorLight: "#ffffff" }); } catch (e) {} }
+  const fechaTxt = cierre ? new Date(cierre).toLocaleString("es-MX", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "";
+  $("t-info").textContent = `${abierta ? "Abierta hasta el" : "Cerró el"} ${fechaTxt}${fechaTxt.endsWith(".") ? "" : "."} ${(estado.dur || 0) ? (estado.dur + " segundos por pregunta") : "Sin límite de tiempo"}. Comparte el enlace: ya trae el código.`;
+  const uids = Object.keys(jugadores);
+  const filas = uids.map((u) => { const k = Object.keys(respuestas).filter((q) => respuestas[q] && respuestas[q][u]).length; return { u, k }; }).sort((a, b) => b.k - a.k);
+  const listos = filas.filter((x) => x.k === n).length;
+  $("t-tabla").innerHTML = `<p class="soft" style="margin:0 0 12px">${uids.length} ${uids.length === 1 ? "alumno entró" : "alumnos entraron"}; ${listos} ya ${listos === 1 ? "terminó" : "terminaron"}.</p>`
+    + (filas.length ? `<table><thead><tr><th>Apodo</th><th>Avance</th><th style="text-align:right">Respondidas</th></tr></thead><tbody>${filas.map((x) =>
+      `<tr><td>${esc(apodo(x.u))}</td><td><div class="riel"><i style="width:${100 * x.k / n}%"></i></div></td><td class="n">${x.k} / ${n}</td></tr>`).join("")}</tbody></table>` : '<p class="dim">Todavía no entra nadie.</p>');
+  dock([{ txt: armadoPublicar ? "¿Seguro? Toca otra vez" : (abierta ? "Cerrar y publicar resultados" : "Publicar resultados"), icono: "revelar", cls: "oro principal",
+          fn: () => { if (!armadoPublicar) { armadoPublicar = 1; pintar(); setTimeout(() => { armadoPublicar = 0; pintar(); }, 3000); return; } armadoPublicar = 0; publicar(); } },
+        { txt: "Copiar enlace", fn: async () => { try { await navigator.clipboard.writeText(url); } catch (e) {} } }, ...extra]);
+  ver("v-tarea");
 }
 
 function filasRanking(pr) {

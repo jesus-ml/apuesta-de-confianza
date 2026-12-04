@@ -175,6 +175,7 @@
     <div class="loader"></div>
     <h2 id="espera-titulo">Ya estás dentro</h2>
     <p id="espera-texto">En cuanto el profesor lance la primera pregunta, aparecerá aquí.</p>
+    <button class="btn oro oculto" id="b-empezar" style="margin-top:18px">Empezar la pregunta</button>
   </section>
 
   <section id="v-pregunta" class="vista oculto">
@@ -241,6 +242,9 @@ setTimeout(() => {
 import { db, entrar, ahoraServidor, puntos, LETRAS, APUESTAS, esc } from "./comun.js";
 import { ref, get, set, onValue, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
+// Modo tarea: cada quien responde a su ritmo antes de la fecha de cierre.
+let modo = "vivo", cierre = 0, durTarea = 0, inicios = {}, qActual = null;
+
 const $ = (id) => document.getElementById(id);
 const vistas = ["v-unirse", "v-espera", "v-pregunta", "v-enviada", "v-resultado", "v-final"];
 let actual = null;
@@ -305,6 +309,7 @@ try {
   const g = JSON.parse(localStorage.getItem("apuesta") || "null");
   if (g) { ponerCodigo(g.codigo || ""); $("apodo").value = g.apodo || ""; }
 } catch (e) {}
+{ const qc = new URLSearchParams(location.search).get("c"); if (qc) ponerCodigo(qc); }
 ver("v-unirse");
 window.__listo = true;
 if (/conectando|lenta/.test($("err-unirse").textContent)) $("err-unirse").classList.add("oculto");
@@ -367,6 +372,10 @@ function escuchar() {
   onValue(ref(db, `partidas/${codigo}/explicaciones`), (s) => { explicaciones = s.val() || {}; pintar(); });
   onValue(ref(db, `partidas/${codigo}/estado`), (s) => { estado = s.val(); pintar(); });
   onValue(ref(db, `partidas/${codigo}/respuestas`), (s) => { respuestasTodas = s.val() || {}; misRespuestas(); pintar(); });
+  onValue(ref(db, `partidas/${codigo}/modo`), (s) => { modo = s.val() || "vivo"; pintar(); });
+  onValue(ref(db, `partidas/${codigo}/cierre`), (s) => { cierre = s.val() || 0; pintar(); });
+  onValue(ref(db, `partidas/${codigo}/dur`), (s) => { durTarea = s.val() || 0; pintar(); });
+  onValue(ref(db, `partidas/${codigo}/inicios`), (s) => { inicios = s.val() || {}; pintar(); });
 }
 
 function promedio() {
@@ -377,11 +386,43 @@ function promedio() {
   return Math.round(tot / qs.length);
 }
 
-function espera(titulo, texto) { $("espera-titulo").textContent = titulo; $("espera-texto").textContent = texto; ver("v-espera"); }
+function espera(titulo, texto, boton) {
+  clearInterval(timer); timer = null;
+  $("espera-titulo").textContent = titulo; $("espera-texto").textContent = texto;
+  const b = $("b-empezar"); b.classList.toggle("oculto", !boton); if (boton) { b.textContent = boton.txt; b.onclick = boton.fn; b.disabled = false; }
+  document.querySelector("#v-espera .loader").classList.toggle("oculto", !!boton);
+  ver("v-espera");
+}
+
+/* ---------- Modo tarea ---------- */
+const misUids = () => { const r = (jugadoresTodos[uid] && jugadoresTodos[uid].de) || uid; return Object.keys(jugadoresTodos).filter((u) => u === r || (jugadoresTodos[u] && jugadoresTodos[u].de === r)).concat(uid); };
+// Primer inicio de esta persona en la pregunta, de cualquiera de sus dispositivos
+const inicioDe = (q) => { const iq = inicios[q] || {}; const ts = misUids().map((u) => iq[u]).filter((t) => typeof t === "number"); return ts.length ? Math.min(...ts) : null; };
+const vencida = (q) => { const t = inicioDe(q); return durTarea > 0 && t !== null && ahoraServidor() > t + durTarea * 1000 + 1500; };
+const fecha = (t) => new Date(t).toLocaleString("es-MX", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+function pintarTarea() {
+  const n = preguntas.length;
+  if (!n) return;
+  const hechas = Object.keys(mias).length;
+  if (cierre && ahoraServidor() > cierre) { qActual = null; return espera("La tarea ya cerró", `Respondiste ${hechas} de ${n}. Tus resultados aparecen aquí cuando el profesor los publique.`); }
+  let q = null;
+  for (let i = 0; i < n; i++) if (!mias[i] && !vencida(i)) { q = i; break; }
+  if (q === null) { qActual = null; return espera("¡Terminaste!", `Respondiste ${hechas} de ${n}. Tus resultados aparecen aquí cuando el profesor los publique. La tarea cierra el ${fecha(cierre)}.`); }
+  qActual = String(q);
+  // Si empezó la pregunta en otro dispositivo, este también registra su inicio para poder responder
+  if (durTarea > 0 && inicioDe(q) !== null && !(inicios[q] && inicios[q][uid])) set(ref(db, `partidas/${codigo}/inicios/${q}/${uid}`), serverTimestamp()).catch(() => {});
+  if (durTarea > 0 && inicioDe(q) === null) {
+    const prev = q > 0 && mias[q - 1] ? `Guardada: elegiste la ${LETRAS[mias[q - 1].op]} y apostaste ${mias[q - 1].conf} %. ` : "";
+    return espera(`Pregunta ${q + 1} de ${n}`, `${prev}Tendrás ${durTarea} segundos para responder y apostar. El tiempo empieza cuando toques el botón, así que hazlo cuando estés listo.`,
+      { txt: `Empezar la pregunta ${q + 1}`, fn: async () => { $("b-empezar").disabled = true; try { await set(ref(db, `partidas/${codigo}/inicios/${q}/${uid}`), serverTimestamp()); } catch (e) { $("b-empezar").disabled = false; } } });
+  }
+  pintarPregunta(qActual);
+}
 
 function pintar() {
   if (!estado) return;
   const q = estado.qk, f = estado.fase;
+  if (f === "tarea") return pintarTarea();
   if (f !== "pregunta") { clearInterval(timer); timer = null; }
   if (f === "lobby") return espera("Ya estás dentro", "En cuanto el profesor lance la primera pregunta, aparecerá aquí.");
   if (f === "pregunta") {
@@ -414,7 +455,8 @@ function pintarPregunta(q) {
     actualizarSeleccion();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
-  if (!timer) { tick(); timer = setInterval(tick, 250); }
+  $("reloj").classList.toggle("oculto", estado.fase === "tarea" && !durTarea);
+  if (!timer && !(estado.fase === "tarea" && !durTarea)) { tick(); timer = setInterval(tick, 250); }
   ver("v-pregunta");
 }
 
@@ -447,8 +489,11 @@ function actualizarSeleccion() {
 
 function tick() {
   if (!estado) return;
-  const total = (estado.dur || 40) * 1000;
-  const resta = Math.max(0, (estado.t0 || 0) + total - ahoraServidor());
+  const tarea = estado.fase === "tarea";
+  const total = (tarea ? durTarea : (estado.dur || 40)) * 1000;
+  const t0 = tarea ? (inicioDe(qActual) || ahoraServidor()) : (estado.t0 || 0);
+  const resta = Math.max(0, t0 + total - ahoraServidor());
+  if (tarea && resta <= 0) { clearInterval(timer); timer = null; setTimeout(pintar, 1700); }
   $("arco").style.strokeDashoffset = 131.95 * (1 - resta / total);
   $("seg").textContent = Math.ceil(resta / 1000);
   $("reloj").classList.toggle("urge", resta < 10000);
@@ -464,13 +509,14 @@ addEventListener("keydown", (e) => {
 });
 
 async function enviar() {
-  const q = estado.qk;
+  const q = estado.fase === "tarea" ? qActual : estado.qk;
   if (sel.op === null || sel.conf === null || enviando) return;
   enviando = true; actualizarSeleccion(); vibrar([12, 40, 12]);
   try {
     await set(ref(db, `partidas/${codigo}/respuestas/${q}/${uid}`), { op: sel.op, conf: sel.conf, t: serverTimestamp() });
   } catch (e) {
-    espera("Pregunta cerrada", "No alcanzó a registrarse tu respuesta porque la pregunta ya se cerró.");
+    if (estado.fase === "tarea") { enviando = false; clearInterval(timer); timer = null; espera("Se acabó el tiempo", "No alcanzó a registrarse tu respuesta.", { txt: "Seguir", fn: () => { qRender = null; pintar(); } }); }
+    else espera("Pregunta cerrada", "No alcanzó a registrarse tu respuesta porque la pregunta ya se cerró.");
   }
 }
 
