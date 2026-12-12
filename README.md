@@ -36,3 +36,36 @@ La respuesta correcta solo se sube a la base de datos cuando el profesor la reve
 ## Si alguien se sale
 
 Desde el mismo celular y navegador basta con volver a entrar: conserva sus puntos. Desde otro dispositivo, entra con el mismo código y el mismo apodo; si su sesión anterior ya está desconectada, recupera su lugar y sus respuestas. Si el apodo está en uso por alguien conectado, el juego no lo deja entrar con ese nombre.
+
+---
+
+# Práctica (carpeta `practica/`)
+
+Ejercicios numéricos por materia y tema, con **números aleatorios distintos para cada alumno y en cada intento**.
+
+- `practica/index.html`: página del **alumno**. Entra con Google, elige materia y tema, resuelve y puede repetir las veces que quiera (los números cambian). Ve si cada respuesta está bien o mal, pero **no ve su calificación ni su número de intentos**.
+- `practica/profe.html`: **panel del profe**. Calificaciones por alumno y tema (intentos, mejor, último, promedio, historial de cada intento con lo que escribió) y CSV; editor de temas y plantillas con botón «Probar»; importación de JSON.
+- `practica/motor.js`: genera y revisa los ejercicios (math.js). Las respuestas con expresiones se revisan evaluándolas en varios puntos, así que cualquier forma equivalente cuenta.
+- `practica/bancos.js`: bancos de ejemplo (Cálculo Diferencial y Álgebra Lineal).
+
+## Formato de una plantilla
+
+```json
+{
+  "enunciado": "Deriva $f(x) = [[coef(a)]]x^{[[n]]}$",
+  "variables": "a = enteroNo0(-9, 9)\nn = entero(2, 6)",
+  "tipo": "expresion",
+  "variable": "x",
+  "respuesta": "a*n*x^(n-1)"
+}
+```
+
+Tipos: `numero`, `expresion` y `varios` (con `"campos": "x; y"` y respuestas separadas con `;`). Opcionales: `condicion` y `tolerancia`.
+
+## Configuración en Firebase (una sola vez)
+
+1. Authentication → Sign-in method → activar **Google**.
+2. Authentication → Settings → Authorized domains → agregar el dominio donde está publicado el sitio (por ejemplo `jesus-ml.github.io`).
+3. Realtime Database → Reglas → pegar el contenido de `database.rules.json` y publicar.
+
+Los correos de profesor están en `practica/fb.js` (`ADMINS`) y en la regla `practica` de `database.rules.json`.
