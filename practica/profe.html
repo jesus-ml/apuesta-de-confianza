@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mathjs@13.2.0/lib/browser/math.js"></script>
-<link rel="stylesheet" href="practica.css?v=20261214n">
+<link rel="stylesheet" href="practica.css?v=20261214o">
 </head>
 <body>
 <div class="atmos" aria-hidden="true"><canvas id="reticula"></canvas><div class="horizonte"></div><div class="grano"></div></div>
@@ -86,10 +86,10 @@
 </div>
 
 <script type="module">
-import { auth, db, ref, get, set, update, onValue, remove, onAuthStateChanged, entrarGoogle, salir, esAdmin, conGoogle, esc, conFormulas, tex, slug, ordenar, fecha } from "./fb.js?v=20261214n";
-import { generar, revisar, respuestaTex, aTex, opcionCorrecta } from "./motor.js?v=20261214n";
-import { BANCOS } from "./bancos.js?v=20261214n";
-import { modulo } from "./escena.js?v=20261214n";
+import { auth, db, ref, get, set, update, onValue, remove, onAuthStateChanged, entrarGoogle, salir, esAdmin, conGoogle, esc, conFormulas, tex, slug, ordenar, fecha } from "./fb.js?v=20261214o";
+import { generar, revisar, respuestaTex, aTex, opcionCorrecta } from "./motor.js?v=20261214o";
+import { BANCOS } from "./bancos.js?v=20261214o";
+import { modulo } from "./escena.js?v=20261214o";
 
 const $ = (id) => document.getElementById(id);
 let materias = {}, temas = {}, alumnos = {}, intentos = {}, sel = null, borrador = null, quitarOyentes = [];
@@ -174,15 +174,15 @@ function pintarTabla() {
 function historial(f) {
   if (!f.ints.length) { $("historial").innerHTML = `<div class="vacio">${esc(f.a.nombre)}: sin intentos en este tema.</div>`; return; }
   $("historial").innerHTML = `<h2>${esc(f.a.nombre)}: ${esc(temas[f.mid]?.[f.tid]?.nombre || f.tid)}</h2>` + [...f.ints].reverse().map((x, k) => `
-    <details><summary><span>Intento ${String(f.ints.length - k).padStart(2, "0")}</span><span class="sub">${fecha(x.t)}</span><span class="sub">${x.aciertos}/${x.total}${x.seg ? ", " + Math.round(x.seg / 60) + " min" : ""}</span><span class="pill ${x.cal >= 6 ? "v" : "r"}">${Number(x.cal).toFixed(1)}</span></summary>
+    <details><summary><span>Intento ${String(f.ints.length - k).padStart(2, "0")}</span><span class="sub">${fecha(x.t)}</span><span class="sub">${x.aciertos}/${x.total}${x.seg ? ", " + Math.round(x.seg / 60) + " min" : ""}${x.salidas ? `, <span style="color:var(--error)">salió ${x.salidas} ${x.salidas === 1 ? "vez" : "veces"}</span>` : ""}${x.teclaImpr ? `, <span style="color:var(--error)">Impr Pant ${x.teclaImpr}</span>` : ""}</span><span class="pill ${x.cal >= 6 ? "v" : "r"}">${Number(x.cal).toFixed(1)}</span></summary>
       ${(x.items || []).map((it, j) => `<div class="it"><span class="marca-r ${it.ok ? "ok" : "no"}">${String(j + 1).padStart(2, "0")} ${it.ok ? "bien" : "mal"}</span><div>${conFormulas(it.e)}<div style="margin-top:6px"><span class="sub">Escribió</span> ${it.op ? conFormulas(it.r || "(nada)") : `<code>${esc(it.r || "(vacío)")}</code>`}&emsp;<span class="sub">Correcta</span> ${it.op ? conFormulas(it.c || "") : tex(it.c || "")}</div></div></div>`).join("")}
     </details>`).join("");
   $("historial").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 $("b-csv").onclick = () => {
-  const fs = filas(), rows = [["alumno", "correo", "grupo", "nombre_en_google", "materia", "tema", "intento", "fecha", "aciertos", "total", "calificacion", "minutos"]];
-  fs.forEach((f) => f.ints.forEach((x, k) => rows.push([f.a.nombre, f.a.email, f.a.grupo || "", f.a.nombreGoogle || "", materias[f.mid]?.nombre || f.mid, temas[f.mid]?.[f.tid]?.nombre || f.tid, k + 1, x.t ? new Date(x.t).toLocaleString("es-MX") : "", x.aciertos, x.total, x.cal, x.seg ? (x.seg / 60).toFixed(1) : ""])));
+  const fs = filas(), rows = [["alumno", "correo", "grupo", "nombre_en_google", "materia", "tema", "intento", "fecha", "aciertos", "total", "calificacion", "minutos", "salidas_de_la_pagina", "tecla_impr_pant"]];
+  fs.forEach((f) => f.ints.forEach((x, k) => rows.push([f.a.nombre, f.a.email, f.a.grupo || "", f.a.nombreGoogle || "", materias[f.mid]?.nombre || f.mid, temas[f.mid]?.[f.tid]?.nombre || f.tid, k + 1, x.t ? new Date(x.t).toLocaleString("es-MX") : "", x.aciertos, x.total, x.cal, x.seg ? (x.seg / 60).toFixed(1) : "", x.salidas ?? "", x.teclaImpr ?? ""])));
   const csv = "﻿" + rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "intentos_practica.csv"; a.click();
 };
@@ -362,7 +362,7 @@ $("b-importar").onclick = async () => {
   try { const n = await importar(JSON.parse($("imp-json").value)); $("imp-aviso").textContent = `Listo: ${n} temas importados.`; $("imp-json").value = ""; }
   catch (e) { $("imp-aviso").textContent = "Error: " + e.message; }
 };
-import("./temas/indice.js?v=20261214n").then(({ LISTOS }) => {
+import("./temas/indice.js?v=20261214o").then(({ LISTOS }) => {
   $("listos").innerHTML = `<h2 style="margin:6px 0 0">Temas listos para importar</h2>` + LISTOS.map((t, i) => `<div class="tema-listo"><span><strong>${esc(t.nombre)}</strong> <span class="sub">${esc(t.materia)}</span></span><button class="btn chico" data-listo="${i}">Importar</button></div>`).join("");
   $("listos").querySelectorAll("[data-listo]").forEach((b) => b.onclick = async () => {
     try { const d = await (await fetch("temas/" + LISTOS[+b.dataset.listo].archivo, { cache: "no-store" })).json(); const n = await importar(d); b.textContent = "Importado"; b.disabled = true; toast(`Listo: ${n} tema importado`); }

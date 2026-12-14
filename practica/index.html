@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mathjs@13.2.0/lib/browser/math.js"></script>
-<link rel="stylesheet" href="practica.css?v=20261214n">
+<link rel="stylesheet" href="practica.css?v=20261214o">
 </head>
 <body>
 <div class="atmos" aria-hidden="true"><canvas id="reticula"></canvas><div class="horizonte"></div><div class="grano"></div></div>
@@ -102,7 +102,11 @@
       <span class="micro" id="prog-estado">En curso</span>
     </div>
     <div class="instruccion"><span class="micro">Cómo escribir</span><div class="notacion" id="notacion"></div></div>
-    <div id="ejercicios"></div>
+    <div class="zona-protegida" id="zona">
+      <div class="marca-agua" id="marca-agua" aria-hidden="true"></div>
+      <div class="velo" id="velo"><p><strong>Ejercicios ocultos.</strong> Vuelve a esta página para seguir.</p></div>
+      <div id="ejercicios"></div>
+    </div>
     <div class="acciones" id="acc-calificar"><button class="btn pri" id="b-calificar">Revisar mis respuestas</button><span class="aviso" id="aviso-vacias" role="status"></span></div>
     <div class="cierre oculto" id="final">
       <div class="mod-id">Intento registrado</div>
@@ -122,9 +126,9 @@
 <div class="teclado oculto" id="teclado" aria-label="Símbolos matemáticos"></div>
 
 <script type="module">
-import { auth, db, ref, get, set, update, push, serverTimestamp, onAuthStateChanged, entrarGoogle, salir, conGoogle, esc, conFormulas, tex, ordenar } from "./fb.js?v=20261214n";
-import { armarIntento, revisar, respuestaTex, aTex, opcionCorrecta } from "./motor.js?v=20261214n";
-import { modulo, mosaico, torres } from "./escena.js?v=20261214n";
+import { auth, db, ref, get, set, update, push, serverTimestamp, onAuthStateChanged, esAdmin, entrarGoogle, salir, conGoogle, esc, conFormulas, tex, ordenar } from "./fb.js?v=20261214o";
+import { armarIntento, revisar, respuestaTex, aTex, opcionCorrecta } from "./motor.js?v=20261214o";
+import { modulo, mosaico, torres } from "./escena.js?v=20261214o";
 torres(document.getElementById("torres"));
 mosaico(document.getElementById("mosaico"));
 
@@ -197,6 +201,37 @@ document.addEventListener("focusout", () => setTimeout(() => {
 // Botón para volver a mostrarlo si se ocultó
 document.addEventListener("click", (e) => { if (e.target.closest?.(".mostrar-simbolos")) { tecladoOculto = false; campoActivo?.focus(); } });
 
+// ---------- Protección de los ejercicios (no aplica al profe) ----------
+// Ninguna página puede impedir una captura del sistema operativo; esto la desalienta: sin copiar texto,
+// marca de agua con el nombre del alumno, velo al salir de la página y registro de salidas para el profe.
+let protegido = false, salidas = 0, teclaImpr = 0;
+function practicando() { return protegido && !document.getElementById("v-practica").classList.contains("oculto") && !calificado; }
+function velar(si) { document.body.classList.toggle("velado", si && practicando()); }
+function marcaDeAgua(nombre, correo) {
+  const txt = (nombre + "   " + correo + "   " + new Date().toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" })).replace(/[<&>"]/g, "");
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='520' height='200'><text x='0' y='110' transform='rotate(-22 260 100)' fill='rgba(185,232,255,0.09)' font-family='Arial' font-size='17'>${txt}</text></svg>`;
+  document.getElementById("marca-agua").style.backgroundImage = `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
+}
+const bloquear = (e) => { if (protegido && !e.target.closest?.("input")) e.preventDefault(); };
+["copy", "cut", "contextmenu", "dragstart", "selectstart"].forEach((ev) => document.getElementById("zona").addEventListener(ev, bloquear));
+document.addEventListener("copy", (e) => { if (practicando() && !e.target.closest?.("input")) e.preventDefault(); });
+document.addEventListener("keydown", (e) => {
+  if (!protegido) return;
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && ["c", "x", "p", "s", "u", "a"].includes(k) && !e.target.closest?.("input")) e.preventDefault();
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && ["i", "j", "c", "s"].includes(k)) { e.preventDefault(); velar(true); }
+  if (e.metaKey && e.shiftKey) velar(true);                               // herramienta de recortes (Win + Shift + S)
+});
+document.addEventListener("keyup", (e) => {
+  if (!protegido || e.key !== "PrintScreen") return;
+  teclaImpr++; velar(true);
+  navigator.clipboard?.writeText("").catch(() => {});
+  setTimeout(() => { if (document.hasFocus()) velar(false); }, 1500);
+});
+addEventListener("blur", () => { if (practicando()) { salidas++; velar(true); } });
+addEventListener("focus", () => velar(false));
+document.addEventListener("visibilitychange", () => { if (document.hidden && practicando()) { salidas++; velar(true); } else if (!document.hidden) velar(false); });
+
 const VISTAS = ["v-login", "v-registro", "v-materias", "v-temas", "v-practica"];
 const ver = (v) => { VISTAS.forEach((x) => $(x).classList.toggle("oculto", x !== v)); document.body.classList.toggle("en-acceso", v === "v-login"); scrollTo(0, 0); };
 const dos = (n) => String(n).padStart(2, "0");
@@ -219,6 +254,8 @@ onAuthStateChanged(auth, async (u) => {
     return;
   }
   usuario = u;
+  protegido = !esAdmin(u);
+  document.body.classList.toggle("protegido", protegido);
   $("foto").src = u.photoURL || ""; $("foto").classList.toggle("oculto", !u.photoURL);
   $("usuario").classList.remove("oculto");
   const rAl = ref(db, "practica/alumnos/" + u.uid);
@@ -231,6 +268,7 @@ onAuthStateChanged(auth, async (u) => {
     update(rAl, { email: u.email || "", nombreGoogle: google, ultimo: serverTimestamp() }).catch(() => {});
   }
   $("nombre").textContent = perfil.nombre;
+  marcaDeAgua(perfil.nombre, u.email || "");
   const [sm, st] = await Promise.all([get(ref(db, "practica/materias")), get(ref(db, "practica/temas"))]);
   materias = sm.val() || {}; todosTemas = st.val() || {};
   if (!perfil.confirmado) return pedirNombre();
@@ -256,6 +294,7 @@ $("f-registro").onsubmit = async (e) => {
   try {
     await update(ref(db, "practica/alumnos/" + usuario.uid), { nombre: nombre.slice(0, 80), grupo: grupo.slice(0, 20), confirmado: true });
     perfil = { ...perfil, nombre, grupo, confirmado: true };
+    marcaDeAgua(nombre, usuario.email || "");
     $("nombre").textContent = nombre;
     entrar();
   } catch (err) {
@@ -348,7 +387,7 @@ function practicar(id) {
     });
   }
   $("prog-seg").innerHTML = actual.map(() => "<i></i>").join("");
-  calificado = false; inicio = Date.now();
+  calificado = false; inicio = Date.now(); salidas = 0; teclaImpr = 0; velar(false);
   $("acc-calificar").classList.toggle("oculto", !actual.length);
   $("b-calificar").disabled = false; $("aviso-vacias").textContent = ""; $("b-calificar").dataset.confirma = "";
   $("final").classList.add("oculto");
@@ -418,7 +457,7 @@ $("b-calificar").onclick = async () => {
   const total = actual.length;
   const cal = Math.round((aciertos / total) * 100) / 10;
   try {
-    await push(ref(db, `practica/intentos/${usuario.uid}/${mid}/${tid}`), { t: serverTimestamp(), aciertos, total, cal, seg: Math.round((Date.now() - inicio) / 1000), items });
+    await push(ref(db, `practica/intentos/${usuario.uid}/${mid}/${tid}`), { t: serverTimestamp(), aciertos, total, cal, seg: Math.round((Date.now() - inicio) / 1000), salidas, teclaImpr, items });
     $("f-texto").textContent = "Tu profe ya recibió este intento. Si quieres, vuelve a intentarlo: los números cambian.";
   } catch (e) {
     $("f-texto").textContent = "Ojo: no se pudo guardar este intento (" + (e.code || e.message) + "). Revisa tu conexión e inténtalo otra vez.";
