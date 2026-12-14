@@ -657,3 +657,6 @@ body.protegido .marca-agua { display: block; }
 body.velado .velo { display: grid; }
 body.velado #ejercicios { filter: blur(16px); }
 @media print { body.protegido #v-practica { display: none !important; } }
+
+.historial .it .marca-r { line-height: 1.5; }
+.historial .it { grid-template-columns: 74px 1fr; }

@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mathjs@13.2.0/lib/browser/math.js"></script>
-<link rel="stylesheet" href="practica.css?v=20261214o">
+<link rel="stylesheet" href="practica.css?v=20261214q">
 </head>
 <body>
 <div class="atmos" aria-hidden="true"><canvas id="reticula"></canvas><div class="horizonte"></div><div class="grano"></div></div>
@@ -126,9 +126,9 @@
 <div class="teclado oculto" id="teclado" aria-label="Símbolos matemáticos"></div>
 
 <script type="module">
-import { auth, db, ref, get, set, update, push, serverTimestamp, onAuthStateChanged, esAdmin, entrarGoogle, salir, conGoogle, esc, conFormulas, tex, ordenar } from "./fb.js?v=20261214o";
-import { armarIntento, revisar, respuestaTex, aTex, opcionCorrecta } from "./motor.js?v=20261214o";
-import { modulo, mosaico, torres } from "./escena.js?v=20261214o";
+import { auth, db, ref, get, set, update, push, serverTimestamp, onAuthStateChanged, esAdmin, entrarGoogle, salir, conGoogle, esc, conFormulas, tex, ordenar } from "./fb.js?v=20261214q";
+import { armarIntento, revisar, respuestaTex, aTex, opcionCorrecta } from "./motor.js?v=20261214q";
+import { modulo, mosaico, torres } from "./escena.js?v=20261214q";
 torres(document.getElementById("torres"));
 mosaico(document.getElementById("mosaico"));
 
@@ -231,6 +231,26 @@ document.addEventListener("keyup", (e) => {
 addEventListener("blur", () => { if (practicando()) { salidas++; velar(true); } });
 addEventListener("focus", () => velar(false));
 document.addEventListener("visibilitychange", () => { if (document.hidden && practicando()) { salidas++; velar(true); } else if (!document.hidden) velar(false); });
+
+// ---------- Tiempo por sesión y por pregunta ----------
+// El tiempo se acredita al último ejercicio con el que interactuó el alumno; no cuenta mientras está fuera
+// de la página, y una pausa de más de 3 minutos sin interactuar se corta.
+const TOPE = 180000;
+let tiempos = [], activo = null, marcaT = 0, fueraDesde = null, fueraMs = 0;
+function acreditar() {
+  const ahora = Date.now();
+  if (activo !== null && fueraDesde === null && !calificado) tiempos[activo] = (tiempos[activo] || 0) + Math.min(ahora - marcaT, TOPE);
+  marcaT = ahora;
+}
+function tocar(i) { if (calificado) return; acreditar(); activo = i; }
+function irseDePagina() { if (fueraDesde === null && !calificado) { acreditar(); fueraDesde = Date.now(); } }
+function volverAPagina() { if (fueraDesde !== null) { fueraMs += Date.now() - fueraDesde; fueraDesde = null; marcaT = Date.now(); } }
+document.getElementById("ejercicios").addEventListener("focusin", (e) => { const a = e.target.closest?.(".ejercicio"); if (a) tocar(+a.id.slice(2)); });
+document.getElementById("ejercicios").addEventListener("input", (e) => { const a = e.target.closest?.(".ejercicio"); if (a) tocar(+a.id.slice(2)); });
+document.getElementById("ejercicios").addEventListener("click", (e) => { const a = e.target.closest?.(".ejercicio"); if (a) tocar(+a.id.slice(2)); });
+addEventListener("blur", () => { if (!document.getElementById("v-practica").classList.contains("oculto")) irseDePagina(); });
+addEventListener("focus", volverAPagina);
+document.addEventListener("visibilitychange", () => { if (document.getElementById("v-practica").classList.contains("oculto")) return; document.hidden ? irseDePagina() : volverAPagina(); });
 
 const VISTAS = ["v-login", "v-registro", "v-materias", "v-temas", "v-practica"];
 const ver = (v) => { VISTAS.forEach((x) => $(x).classList.toggle("oculto", x !== v)); document.body.classList.toggle("en-acceso", v === "v-login"); scrollTo(0, 0); };
@@ -388,6 +408,7 @@ function practicar(id) {
   }
   $("prog-seg").innerHTML = actual.map(() => "<i></i>").join("");
   calificado = false; inicio = Date.now(); salidas = 0; teclaImpr = 0; velar(false);
+  tiempos = actual.map(() => 0); activo = null; marcaT = Date.now(); fueraDesde = null; fueraMs = 0;
   $("acc-calificar").classList.toggle("oculto", !actual.length);
   $("b-calificar").disabled = false; $("aviso-vacias").textContent = ""; $("b-calificar").dataset.confirma = "";
   $("final").classList.add("oculto");
@@ -432,6 +453,7 @@ $("b-calificar").onclick = async () => {
     $("b-calificar").dataset.confirma = "1";
     return;
   }
+  acreditar(); volverAPagina();
   calificado = true; $("b-calificar").disabled = true; $("aviso-vacias").textContent = "";
   const mostrar = temas[tid].mostrarRespuesta !== false;
   let aciertos = 0;
@@ -450,14 +472,14 @@ $("b-calificar").onclick = async () => {
     const correcta = esOp ? (ej.opciones[opcionCorrecta(ej)] || "") : respuestaTex(ej);
     fb.innerHTML = ok ? `<span class="rot">Correcto</span>`
       : `<span class="rot">Incorrecto</span>` + (mostrar ? `<span class="esperado">${esOp ? "Respuesta" : "Valor esperado"}&ensp;${esOp ? conFormulas(correcta) : tex(correcta)}</span>` : "");
-    const item = { e: ej.enunciado.slice(0, 600), r: (esOp ? (ej.opciones[+ent[0]] ?? "") : ent.join(" ; ")).slice(0, 200), c: correcta.slice(0, 300), ok };
+    const item = { e: ej.enunciado.slice(0, 600), r: (esOp ? (ej.opciones[+ent[0]] ?? "") : ent.join(" ; ")).slice(0, 200), c: correcta.slice(0, 300), ok, s: Math.round((tiempos[i] || 0) / 1000) };
     if (esOp) item.op = true;
     return item;
   });
   const total = actual.length;
   const cal = Math.round((aciertos / total) * 100) / 10;
   try {
-    await push(ref(db, `practica/intentos/${usuario.uid}/${mid}/${tid}`), { t: serverTimestamp(), aciertos, total, cal, seg: Math.round((Date.now() - inicio) / 1000), salidas, teclaImpr, items });
+    await push(ref(db, `practica/intentos/${usuario.uid}/${mid}/${tid}`), { t: serverTimestamp(), aciertos, total, cal, seg: Math.round((Date.now() - inicio) / 1000), segFuera: Math.round(fueraMs / 1000), salidas, teclaImpr, items });
     $("f-texto").textContent = "Tu profe ya recibió este intento. Si quieres, vuelve a intentarlo: los números cambian.";
   } catch (e) {
     $("f-texto").textContent = "Ojo: no se pudo guardar este intento (" + (e.code || e.message) + "). Revisa tu conexión e inténtalo otra vez.";
