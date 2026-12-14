@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mathjs@13.2.0/lib/browser/math.js"></script>
-<link rel="stylesheet" href="practica.css?v=20261214m">
+<link rel="stylesheet" href="practica.css?v=20261214n">
 </head>
 <body>
 <div class="atmos" aria-hidden="true"><canvas id="reticula"></canvas><div class="horizonte"></div><div class="grano"></div></div>
@@ -86,10 +86,10 @@
 </div>
 
 <script type="module">
-import { auth, db, ref, get, set, update, onValue, remove, onAuthStateChanged, entrarGoogle, salir, esAdmin, conGoogle, esc, conFormulas, tex, slug, ordenar, fecha } from "./fb.js?v=20261214m";
-import { generar, revisar, respuestaTex, aTex, opcionCorrecta } from "./motor.js?v=20261214m";
-import { BANCOS } from "./bancos.js?v=20261214m";
-import { modulo } from "./escena.js?v=20261214m";
+import { auth, db, ref, get, set, update, onValue, remove, onAuthStateChanged, entrarGoogle, salir, esAdmin, conGoogle, esc, conFormulas, tex, slug, ordenar, fecha } from "./fb.js?v=20261214n";
+import { generar, revisar, respuestaTex, aTex, opcionCorrecta } from "./motor.js?v=20261214n";
+import { BANCOS } from "./bancos.js?v=20261214n";
+import { modulo } from "./escena.js?v=20261214n";
 
 const $ = (id) => document.getElementById(id);
 let materias = {}, temas = {}, alumnos = {}, intentos = {}, sel = null, borrador = null, quitarOyentes = [];
@@ -362,7 +362,7 @@ $("b-importar").onclick = async () => {
   try { const n = await importar(JSON.parse($("imp-json").value)); $("imp-aviso").textContent = `Listo: ${n} temas importados.`; $("imp-json").value = ""; }
   catch (e) { $("imp-aviso").textContent = "Error: " + e.message; }
 };
-import("./temas/indice.js?v=20261214m").then(({ LISTOS }) => {
+import("./temas/indice.js?v=20261214n").then(({ LISTOS }) => {
   $("listos").innerHTML = `<h2 style="margin:6px 0 0">Temas listos para importar</h2>` + LISTOS.map((t, i) => `<div class="tema-listo"><span><strong>${esc(t.nombre)}</strong> <span class="sub">${esc(t.materia)}</span></span><button class="btn chico" data-listo="${i}">Importar</button></div>`).join("");
   $("listos").querySelectorAll("[data-listo]").forEach((b) => b.onclick = async () => {
     try { const d = await (await fetch("temas/" + LISTOS[+b.dataset.listo].archivo, { cache: "no-store" })).json(); const n = await importar(d); b.textContent = "Importado"; b.disabled = true; toast(`Listo: ${n} tema importado`); }

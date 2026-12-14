@@ -352,11 +352,14 @@ export function torres(canvas) {
   const lista = [];
   for (let ix = -LADO; ix <= LADO; ix++) for (let iz = 0; iz < 20; iz++) {
     if (azar() > 0.42 || Math.abs(ix) <= 1) continue;         // pasillo libre al centro
-    lista.push({ x: ix * 1.9 + (azar() - 0.5) * 0.5, z: iz * 2.3 + azar(), h: 0.3 + Math.pow(azar(), 2.4) * 8, w: 0.7 + azar() * 0.7, luz: azar() });
+    lista.push({ x: ix * 1.9 + (azar() - 0.5) * 0.5, z: iz * 2.3 + azar(), h: 0.5 + Math.pow(azar(), 2.2) * 8, w: 0.7 + azar() * 0.7, luz: azar(),
+      fase: azar() * Math.PI * 2, ritmo: 0.12 + azar() * 0.25, retraso: 0.2 + (iz / 20) * 2.2 + (Math.abs(ix) / LADO) * 0.8 + azar() * 1.2 });
   }
   const motas = Array.from({ length: 90 }, () => ({ x: (azar() - 0.5) * 40, y: azar() * 9, z: azar() * PROF, v: 0.15 + azar() * 0.35 }));
-  const inicio = performance.now();
+  let inicio = null;
   let camZ = 0;
+  // Crecimiento suave (de 0 a 1) para que cada torre suba desde el suelo
+  const suave = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
 
   function proy(x, y, z, cam) {
     // giro de la cámara (balanceo lento) alrededor del eje vertical
@@ -367,8 +370,10 @@ export function torres(canvas) {
   }
 
   function cuadro(t) {
-    const s = (t - inicio) / 1000;
-    camZ = s * 0.7;
+    // El tiempo de la escena empieza cuando termina el arranque, para que las torres crezcan a la vista
+    if (inicio === null && !document.body.classList.contains("arrancando")) inicio = t;
+    const s = inicio === null ? 0 : (t - inicio) / 1000;
+    camZ = s * 0.35;
     const cam = { x: Math.sin(s * 0.07) * 1.2, y: 2.4 + Math.sin(s * 0.11) * 0.25, yaw: Math.sin(s * 0.05) * 0.12 };
     g.setTransform(d, 0, 0, d, 0, 0);
     // Fondo: azul muy oscuro con resplandor en el horizonte
@@ -388,12 +393,15 @@ export function torres(canvas) {
     // Torres ordenadas de atrás hacia adelante
     const vis = lista.map((o) => ({ o, z: ((o.z - camZ) % PROF + PROF) % PROF + 0.8 })).sort((a, b) => b.z - a.z);
     for (const { o, z } of vis) {
+      // Altura viva: crece al entrar y luego respira (sube y baja) a su propio ritmo
+      const altura = o.h * suave((s - o.retraso) / 2.4) * (0.55 + 0.45 * (0.5 + 0.5 * Math.sin(s * o.ritmo + o.fase)));
+      if (altura < 0.02) continue;
       const cerca = Math.min(1, Math.max(0, (z - 3) / 9));     // las que se acercan a la cámara se desvanecen
       const niebla = Math.pow(Math.max(0, 1 - (z - 1) / PROF), 1.3) * cerca, w = o.w / 2;
       if (niebla < 0.02) continue;
       const P = (x, y, zz) => proy(o.x + x, y, zz, cam);
-      const fr = [P(-w, 0, z - w), P(w, 0, z - w), P(w, o.h, z - w), P(-w, o.h, z - w)];
-      const tr = [P(-w, 0, z + w), P(w, 0, z + w), P(w, o.h, z + w), P(-w, o.h, z + w)];
+      const fr = [P(-w, 0, z - w), P(w, 0, z - w), P(w, altura, z - w), P(-w, altura, z - w)];
+      const tr = [P(-w, 0, z + w), P(w, 0, z + w), P(w, altura, z + w), P(-w, altura, z + w)];
       if (fr.some((p) => !p) || tr.some((p) => !p)) continue;
       const cara = (pts, a, color = "90,160,255") => {
         g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath();
