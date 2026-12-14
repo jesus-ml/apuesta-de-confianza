@@ -149,6 +149,13 @@
   .avance .riel i { display: block; height: 100%; background: var(--led); }
   @media (max-width: 1100px) { .tarea-vista { grid-template-columns: 1fr; } }
   @media (max-width: 1100px) { .escenario, .sala, .final { grid-template-columns: 1fr; } .entrada .gigante { font-size: 6em; } }
+  .top .der { display: flex; align-items: center; gap: 14px; }
+  .ir-leibniz { display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; border-radius: 999px; border: 1px solid rgba(66, 223, 255, .45);
+    background: rgba(9, 23, 43, .7); color: #EAF4FF; font-weight: 700; font-size: .95rem; text-decoration: none; transition: border-color .3s, background .3s, transform .3s; }
+  .ir-leibniz b { font-weight: 700; } .ir-leibniz span { color: #42DFFF; font-weight: 600; }
+  .ir-leibniz i { font-style: normal; color: #42DFFF; transition: transform .3s; }
+  .ir-leibniz:hover { border-color: #42DFFF; background: rgba(23, 107, 255, .2); transform: translateY(-1px); }
+  .ir-leibniz:hover i { transform: translateX(3px); }
 </style>
 </head>
 <body>
@@ -156,7 +163,7 @@
 <main>
   <div class="top">
     <span class="marca">La apuesta de <b>confianza</b></span>
-    <div class="der"><span class="codigo-mini glass oculto" id="codigo-mini"></span></div>
+    <div class="der"><a class="ir-leibniz" href="practica/profe.html" title="Ir a la consola de leibniz.math"><b>leibniz<span>.math</span></b><i>→</i></a><span class="codigo-mini glass oculto" id="codigo-mini"></span></div>
   </div>
 
   <!-- Configuración -->
