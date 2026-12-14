@@ -333,6 +333,100 @@ export function mosaico(canvas) {
   requestAnimationFrame(cuadro);
 }
 
+// ---------- Pantalla de inicio: campo de torres de vidrio (estética de arranque de consola) ----------
+// Torres translúcidas de alturas distintas sobre un suelo oscuro, con niebla y partículas que suben.
+// La cámara avanza despacio y se mece; las torres que quedan atrás reaparecen al fondo.
+export function torres(canvas) {
+  if (!canvas) return;
+  const g = canvas.getContext("2d");
+  let W = 0, H = 0, d = 1, f = 600;
+  function medir() {
+    W = innerWidth; H = innerHeight; d = Math.min(innerWidth < 760 ? 1.25 : 1.75, devicePixelRatio || 1);
+    canvas.width = W * d; canvas.height = H * d; canvas.style.width = W + "px"; canvas.style.height = H + "px";
+    f = Math.max(W, H) * 0.75;
+  }
+  medir();
+  addEventListener("resize", () => { clearTimeout(medir.t); medir.t = setTimeout(medir, 150); });
+  let semilla = 11; const azar = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647;
+  const PROF = 46, LADO = 13;
+  const lista = [];
+  for (let ix = -LADO; ix <= LADO; ix++) for (let iz = 0; iz < 20; iz++) {
+    if (azar() > 0.42 || Math.abs(ix) <= 1) continue;         // pasillo libre al centro
+    lista.push({ x: ix * 1.9 + (azar() - 0.5) * 0.5, z: iz * 2.3 + azar(), h: 0.3 + Math.pow(azar(), 2.4) * 8, w: 0.7 + azar() * 0.7, luz: azar() });
+  }
+  const motas = Array.from({ length: 90 }, () => ({ x: (azar() - 0.5) * 40, y: azar() * 9, z: azar() * PROF, v: 0.15 + azar() * 0.35 }));
+  const inicio = performance.now();
+  let camZ = 0;
+
+  function proy(x, y, z, cam) {
+    // giro de la cámara (balanceo lento) alrededor del eje vertical
+    const dx = x - cam.x, dz = z, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw);
+    const X = dx * c - dz * s, Z = dx * s + dz * c;
+    if (Z < 0.4) return null;
+    return [W / 2 + (X * f) / Z, H * 0.6 - ((y - cam.y) * f) / Z, Z];
+  }
+
+  function cuadro(t) {
+    const s = (t - inicio) / 1000;
+    camZ = s * 0.7;
+    const cam = { x: Math.sin(s * 0.07) * 1.2, y: 2.4 + Math.sin(s * 0.11) * 0.25, yaw: Math.sin(s * 0.05) * 0.12 };
+    g.setTransform(d, 0, 0, d, 0, 0);
+    // Fondo: azul muy oscuro con resplandor en el horizonte
+    const fondo = g.createLinearGradient(0, 0, 0, H);
+    fondo.addColorStop(0, "#02040c"); fondo.addColorStop(0.55, "#071a3a"); fondo.addColorStop(0.62, "#0b2a5c"); fondo.addColorStop(1, "#020610");
+    g.fillStyle = fondo; g.fillRect(0, 0, W, H);
+    const halo = g.createRadialGradient(W / 2, H * 0.6, 0, W / 2, H * 0.6, W * 0.6);
+    halo.addColorStop(0, "rgba(66,140,255,0.28)"); halo.addColorStop(1, "rgba(66,140,255,0)");
+    g.fillStyle = halo; g.fillRect(0, 0, W, H);
+    // Suelo: líneas de rejilla que se pierden en la niebla
+    g.lineWidth = 1;
+    for (let k = 0; k < 24; k++) {
+      const z = ((k * 2 - camZ) % 48 + 48) % 48 + 1, a = Math.max(0, 1 - z / 48) * 0.22;
+      const p = proy(-60, 0, z, cam), q = proy(60, 0, z, cam);
+      if (p && q) { g.strokeStyle = `rgba(110,180,255,${a})`; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); }
+    }
+    // Torres ordenadas de atrás hacia adelante
+    const vis = lista.map((o) => ({ o, z: ((o.z - camZ) % PROF + PROF) % PROF + 0.8 })).sort((a, b) => b.z - a.z);
+    for (const { o, z } of vis) {
+      const cerca = Math.min(1, Math.max(0, (z - 3) / 9));     // las que se acercan a la cámara se desvanecen
+      const niebla = Math.pow(Math.max(0, 1 - (z - 1) / PROF), 1.3) * cerca, w = o.w / 2;
+      if (niebla < 0.02) continue;
+      const P = (x, y, zz) => proy(o.x + x, y, zz, cam);
+      const fr = [P(-w, 0, z - w), P(w, 0, z - w), P(w, o.h, z - w), P(-w, o.h, z - w)];
+      const tr = [P(-w, 0, z + w), P(w, 0, z + w), P(w, o.h, z + w), P(-w, o.h, z + w)];
+      if (fr.some((p) => !p) || tr.some((p) => !p)) continue;
+      const cara = (pts, a, color = "90,160,255") => {
+        g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath();
+        g.fillStyle = `rgba(${color},${a * niebla})`; g.fill();
+      };
+      const lado = o.x - cam.x > 0 ? [fr[0], tr[0], tr[3], fr[3]] : [fr[1], tr[1], tr[2], fr[2]];
+      cara(lado, 0.1);
+      cara([fr[3], fr[2], tr[2], tr[3]], 0.22 + o.luz * 0.25, "170,220,255");   // tapa más luminosa
+      const vidrio = g.createLinearGradient(0, fr[3][1], 0, fr[0][1]);
+      vidrio.addColorStop(0, `rgba(150,210,255,${0.28 * niebla})`); vidrio.addColorStop(1, `rgba(40,110,230,${0.06 * niebla})`);
+      g.beginPath(); fr.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.fillStyle = vidrio; g.fill();
+      g.strokeStyle = `rgba(190,230,255,${0.45 * niebla})`; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(fr[0][0], fr[0][1]); g.lineTo(fr[3][0], fr[3][1]); g.lineTo(fr[2][0], fr[2][1]); g.lineTo(fr[1][0], fr[1][1]); g.stroke();
+      g.beginPath(); g.moveTo(fr[3][0], fr[3][1]); g.lineTo(tr[3][0], tr[3][1]); g.lineTo(tr[2][0], tr[2][1]); g.lineTo(fr[2][0], fr[2][1]); g.stroke();
+    }
+    // Partículas de luz que suben
+    g.globalCompositeOperation = "lighter";
+    for (const m of motas) {
+      const y = (m.y + s * m.v) % 9, z = ((m.z - camZ) % PROF + PROF) % PROF + 0.8, p = proy(m.x, y, z, cam);
+      if (!p) continue;
+      const a = Math.max(0, 1 - z / PROF) * Math.min(1, z / 6), r = Math.max(0.8, 16 / z);
+      const luz = g.createRadialGradient(p[0], p[1], 0, p[0], p[1], r * 3);
+      luz.addColorStop(0, `rgba(200,235,255,${0.7 * a})`); luz.addColorStop(1, "rgba(200,235,255,0)");
+      g.fillStyle = luz; g.fillRect(p[0] - r * 3, p[1] - r * 3, r * 6, r * 6);
+    }
+    g.globalCompositeOperation = "source-over";
+    if (reducido) return;
+    if (document.body.classList.contains("en-acceso") && !document.hidden) requestAnimationFrame(cuadro);
+    else setTimeout(() => requestAnimationFrame(cuadro), 600);
+  }
+  requestAnimationFrame(cuadro);
+}
+
 // ---------- Luz local bajo el cursor ----------
 document.addEventListener("pointermove", (e) => {
   const el = e.target.closest?.(".luz");

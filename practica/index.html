@@ -7,11 +7,11 @@
 <title>leibniz.math</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Schibsted+Grotesk:wght@400;500;600;700&family=Martian+Mono:wght@300;400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@200;300;400&family=Michroma&family=Schibsted+Grotesk:wght@400;500;600;700&family=Martian+Mono:wght@300;400&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mathjs@13.2.0/lib/browser/math.js"></script>
-<link rel="stylesheet" href="practica.css?v=20261214g">
+<link rel="stylesheet" href="practica.css?v=20261214i">
 </head>
 <body>
 <div class="atmos" aria-hidden="true"><canvas id="reticula"></canvas><div class="horizonte"></div><div class="grano"></div></div>
@@ -47,6 +47,7 @@
         <div class="pildoras" style="margin-top:14px"><a class="pildora pri" id="b-chrome" href="#">Abrir en Chrome</a><button class="pildora" id="b-copiar-enlace" type="button">Copiar enlace</button></div>
       </div>
     </div>
+    <div class="portada-torres" aria-hidden="true"><canvas id="torres"></canvas></div>
     <div class="portada-mosaico" aria-hidden="true"><canvas id="mosaico"></canvas></div>
   </section>
 
@@ -114,15 +115,32 @@
   </section>
 </div>
 
+<div class="arranque oculto" id="arranque" aria-hidden="true">
+  <div class="orbes"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="destello"></div>
+</div>
 <div class="teclado oculto" id="teclado" aria-label="Símbolos matemáticos"></div>
 
 <script type="module">
-import { auth, db, ref, get, set, update, push, serverTimestamp, onAuthStateChanged, entrarGoogle, salir, conGoogle, esc, conFormulas, tex, ordenar } from "./fb.js?v=20261214g";
-import { armarIntento, revisar, respuestaTex, aTex, opcionCorrecta } from "./motor.js?v=20261214g";
-import { modulo, mosaico } from "./escena.js?v=20261214g";
+import { auth, db, ref, get, set, update, push, serverTimestamp, onAuthStateChanged, entrarGoogle, salir, conGoogle, esc, conFormulas, tex, ordenar } from "./fb.js?v=20261214i";
+import { armarIntento, revisar, respuestaTex, aTex, opcionCorrecta } from "./motor.js?v=20261214i";
+import { modulo, mosaico, torres } from "./escena.js?v=20261214i";
+torres(document.getElementById("torres"));
 mosaico(document.getElementById("mosaico"));
 
 const $ = (id) => document.getElementById(id);
+// ---------- Arranque: una vez por sesión, se salta con un clic ----------
+(function arranque() {
+  const a = document.getElementById("arranque");
+  let visto = false; try { visto = sessionStorage.getItem("arranque") === "1"; } catch {}
+  if (visto || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  try { sessionStorage.setItem("arranque", "1"); } catch {}
+  a.classList.remove("oculto"); document.body.classList.add("arrancando");
+  const fin = () => { a.classList.add("fuera"); document.body.classList.remove("arrancando"); setTimeout(() => a.remove(), 1200); };
+  const tm = setTimeout(fin, 3300);
+  a.addEventListener("click", () => { clearTimeout(tm); fin(); });
+})();
+
 // ---------- Notación: lo que se teclea y cómo se lee ----------
 const EJEMPLOS = [["3x^2 - 4x + 1", "3x^2-4x+1"], ["2/3", "\\tfrac{2}{3}"], ["sqrt(5)", "\\sqrt{5}"], ["sin(2x)", "\\sin(2x)"], ["[-2, 5)", "[-2,5)"], ["(-inf, 3]", "(-\\infty,3]"], ["-2 <= x < 5", "-2\\le x<5"]];
 document.getElementById("notacion").innerHTML =
