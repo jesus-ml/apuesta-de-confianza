@@ -517,3 +517,11 @@ body.en-acceso #reticula { opacity: 1; }
 }
 
 body.en-acceso .barra .marca { visibility: hidden; }
+
+/* Nombre: leibniz.math */
+.nombre-sitio span { color: var(--cian); font-weight: 500; }
+.nombre-grande { letter-spacing: .01em; }
+.nombre-grande span { font-family: "Michroma", var(--sans); font-style: normal; font-size: 1em; margin-left: 0; vertical-align: 0; letter-spacing: .01em;
+  -webkit-text-fill-color: var(--cian); color: var(--cian); }
+.sello i { font-family: KaTeX_Size2, KaTeX_Main, serif; font-style: normal; font-size: 20px; }
+.sello i { font-family: KaTeX_Main, serif; font-size: 22px; line-height: 1; display: block; transform: translateY(-1px); }

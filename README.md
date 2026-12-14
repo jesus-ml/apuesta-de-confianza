@@ -39,7 +39,7 @@ Desde el mismo celular y navegador basta con volver a entrar: conserva sus punto
 
 ---
 
-# Épsilon: práctica de matemáticas (carpeta `practica/`)
+# leibniz.math: práctica de matemáticas (carpeta `practica/`)
 
 Ejercicios numéricos por materia y tema, con **números aleatorios distintos para cada alumno y en cada intento**.
 
