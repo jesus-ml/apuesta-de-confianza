@@ -61,7 +61,10 @@ test("expresion: funciones con sen, ln y √", () => {
   const l = ej({ variables: "", tipo: "expresion", respuesta: "1/x" });
   assert.equal(M.revisar(l, ["1/x"]), true);
   assert.equal(M.normalizar("sen(x)·2"), "sin(x)*2");
-  assert.equal(M.normalizar("√4 + ln(x)"), "sqrt4 + log(x)");
+  assert.equal(M.normalizar("√4 + ln(x)"), "sqrt(4) + log(x)");
+  assert.equal(M.normalizar("√(x+1)·π"), "sqrt(x+1)*pi");
+  const r = ej({ variables: "", tipo: "numero", respuesta: "2" });
+  assert.equal(M.revisar(r, ["√4"]), true);
 });
 
 test("varios: revisa cada casilla", () => {

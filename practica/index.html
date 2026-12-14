@@ -49,7 +49,6 @@
       </div>
     </div>
     <div class="portada-mosaico" aria-hidden="true"><canvas id="mosaico"></canvas></div>
-    <div class="fichas" id="fichas"></div>
   </section>
 
   <!-- REGISTRO DEL NOMBRE -->
@@ -102,7 +101,7 @@
       <div class="segmentos" id="prog-seg"></div>
       <span class="micro" id="prog-estado">En curso</span>
     </div>
-    <div class="instruccion"><span class="micro">Notación</span><span class="notacion" id="notacion"></span></div>
+    <div class="instruccion"><span class="micro">Cómo escribir</span><div class="notacion" id="notacion"></div></div>
     <div id="ejercicios"></div>
     <div class="acciones" id="acc-calificar"><button class="btn pri" id="b-calificar">Revisar mis respuestas</button><span class="aviso" id="aviso-vacias" role="status"></span></div>
     <div class="cierre oculto" id="final">
@@ -119,7 +118,7 @@
 <div class="teclado oculto" id="teclado" aria-label="Símbolos matemáticos"></div>
 
 <script type="module">
-import { auth, db, ref, get, set, update, push, serverTimestamp, onAuthStateChanged, signInAnonymously, entrarGoogle, salir, conGoogle, esc, conFormulas, tex, ordenar } from "./fb.js";
+import { auth, db, ref, get, set, update, push, serverTimestamp, onAuthStateChanged, entrarGoogle, salir, conGoogle, esc, conFormulas, tex, ordenar } from "./fb.js";
 import { armarIntento, revisar, respuestaTex, aTex, opcionCorrecta } from "./motor.js";
 import { modulo, mosaico } from "./escena.js";
 mosaico(document.getElementById("mosaico"));
@@ -127,7 +126,9 @@ mosaico(document.getElementById("mosaico"));
 const $ = (id) => document.getElementById(id);
 // ---------- Notación: lo que se teclea y cómo se lee ----------
 const EJEMPLOS = [["3x^2 - 4x + 1", "3x^2-4x+1"], ["2/3", "\\tfrac{2}{3}"], ["sqrt(5)", "\\sqrt{5}"], ["sin(2x)", "\\sin(2x)"], ["[-2, 5)", "[-2,5)"], ["(-inf, 3]", "(-\\infty,3]"], ["-2 <= x < 5", "-2\\le x<5"]];
-document.getElementById("notacion").innerHTML = EJEMPLOS.map(([t, l]) => `<span class="ej-not"><code>${t.replace(/</g, "&lt;")}</code><span class="flecha">→</span>${katex.renderToString(l)}</span>`).join("");
+document.getElementById("notacion").innerHTML =
+  `<div class="not-fila"><span class="not-rot">Escribes</span>${EJEMPLOS.map(([t]) => `<kbd>${t.replace(/</g, "&lt;")}</kbd>`).join("")}</div>` +
+  `<div class="not-fila"><span class="not-rot">Se ve así</span>${EJEMPLOS.map(([, l]) => `<span class="not-ver">${katex.renderToString(l)}</span>`).join("")}</div>`;
 
 // ---------- Navegadores internos (WhatsApp, Instagram…) bloquean el inicio de sesión con Google ----------
 (function navegadorInterno() {
@@ -142,34 +143,42 @@ document.getElementById("notacion").innerHTML = EJEMPLOS.map(([t, l]) => `<span 
   document.getElementById("b-copiar-enlace").onclick = (e) => navigator.clipboard?.writeText(url).then(() => { e.target.textContent = "Enlace copiado"; });
 })();
 
-// ---------- Teclado de símbolos para pantallas táctiles ----------
-const TECLAS = [["x", "x"], ["^", "a^{b}"], ["(", "("], [")", ")"], ["[", "["], ["]", "]"], ["/", "\\tfrac{a}{b}"], ["sqrt(", "\\sqrt{\\;}"], ["inf", "\\infty"], ["<=", "\\le"], [">=", "\\ge"], ["-", "-"], [",", ","]];
+// ---------- Teclado de símbolos (en celular y en computadora) ----------
+// [lo que se inserta, cómo se ve, cuántos caracteres regresa el cursor]
+const TECLAS = [["x", "x", 0], ["^", "a^{b}", 0], ["/", "\\tfrac{a}{b}", 0], ["()", "(\\,)", 1], ["[", "[", 0], ["]", "]", 0],
+  ["sqrt()", "\\sqrt{\\;}", 1], ["pi", "\\pi", 0], ["e", "e", 0], ["ln()", "\\ln", 1], ["sin()", "\\sin", 1], ["cos()", "\\cos", 1],
+  ["inf", "\\infty", 0], ["<=", "\\le", 0], [">=", "\\ge", 0], ["<", "<", 0], ["-", "-", 0], [",", ",", 0]];
 const teclado = document.getElementById("teclado");
-teclado.innerHTML = TECLAS.map(([v, l], i) => `<button type="button" data-t="${i}" aria-label="${v}">${katex.renderToString(l)}</button>`).join("");
-let campoActivo = null;
+teclado.innerHTML = TECLAS.map(([v, l], i) => `<button type="button" data-t="${i}" aria-label="${v}">${katex.renderToString(l)}</button>`).join("") +
+  `<button type="button" class="cerrar-teclado" aria-label="Ocultar símbolos">Ocultar</button>`;
+let campoActivo = null, tecladoOculto = false;
 const tactil = matchMedia("(pointer: coarse)").matches;
 teclado.addEventListener("pointerdown", (e) => e.preventDefault());
-teclado.querySelectorAll("button").forEach((b) => b.onclick = () => {
+teclado.querySelectorAll("button[data-t]").forEach((b) => b.onclick = () => {
   if (!campoActivo) return;
-  const v = TECLAS[+b.dataset.t][0], i = campoActivo.selectionStart ?? campoActivo.value.length, j = campoActivo.selectionEnd ?? i;
+  const [v, , atras] = TECLAS[+b.dataset.t], i = campoActivo.selectionStart ?? campoActivo.value.length, j = campoActivo.selectionEnd ?? i;
   campoActivo.setRangeText(v, i, j, "end");
+  const pos = i + v.length - atras; campoActivo.setSelectionRange(pos, pos);
   campoActivo.dispatchEvent(new Event("input"));
   campoActivo.focus();
 });
+teclado.querySelector(".cerrar-teclado").onclick = () => { tecladoOculto = true; teclado.classList.add("oculto"); };
 function colocarTeclado() {
   const vv = window.visualViewport;
-  if (!vv) return;
+  if (!vv || !tactil) { teclado.style.top = ""; return; }
   teclado.style.top = (vv.offsetTop + vv.height - teclado.offsetHeight) + "px";
 }
 if (window.visualViewport) { visualViewport.addEventListener("resize", colocarTeclado); visualViewport.addEventListener("scroll", colocarTeclado); }
 document.addEventListener("focusin", (e) => {
   const inp = e.target.closest?.("#ejercicios input:not([type=hidden])");
-  if (!tactil || !inp) return;
+  if (!inp || tecladoOculto) return;
   campoActivo = inp; teclado.classList.remove("oculto"); colocarTeclado();
 });
 document.addEventListener("focusout", () => setTimeout(() => {
   if (!document.activeElement?.closest?.("#ejercicios input:not([type=hidden])")) { teclado.classList.add("oculto"); campoActivo = null; }
 }, 150));
+// Botón para volver a mostrarlo si se ocultó
+document.addEventListener("click", (e) => { if (e.target.closest?.(".mostrar-simbolos")) { tecladoOculto = false; campoActivo?.focus(); } });
 
 const VISTAS = ["v-login", "v-registro", "v-materias", "v-temas", "v-practica"];
 const ver = (v) => { VISTAS.forEach((x) => $(x).classList.toggle("oculto", x !== v)); document.body.classList.toggle("en-acceso", v === "v-login"); scrollTo(0, 0); };
@@ -190,9 +199,6 @@ $("b-otra").onclick = () => practicar(tid);
 onAuthStateChanged(auth, async (u) => {
   if (!conGoogle(u)) {
     usuario = null; $("usuario").classList.add("oculto"); modulo(0, "00"); ver("v-login");
-    // Sesión anónima solo para leer las materias que se muestran en las fichas de abajo.
-    if (!u) signInAnonymously(auth).catch(() => {});
-    else fichas();
     return;
   }
   usuario = u;
@@ -213,22 +219,6 @@ onAuthStateChanged(auth, async (u) => {
   if (!perfil.confirmado) return pedirNombre();
   entrar();
 });
-
-// Fichas de la portada: materias reales y cuántos temas visibles tiene cada una.
-let fichasListas = false;
-async function fichas() {
-  if (fichasListas) return;
-  try {
-    const [sm, st] = await Promise.all([get(ref(db, "practica/materias")), get(ref(db, "practica/temas"))]);
-    const ms = sm.val() || {}, ts = st.val() || {};
-    const SIMBOLO = (n) => /c[aá]lculo/i.test(n) ? "\\partial" : /[aá]lgebra/i.test(n) ? "\\vec{v}" : /estad/i.test(n) ? "\\sigma" : "\\Sigma";
-    $("fichas").innerHTML = ordenar(ms).map(([id, m], k) => {
-      const n = ordenar(ts[id]).filter(([, t]) => t.activo !== false).length;
-      return `<div class="ficha" style="animation-delay:${300 + k * 120}ms"><span class="ficha-ico">${tex(SIMBOLO(m.nombre))}</span><span><strong>${esc(m.nombre)}</strong><small>${n} ${n === 1 ? "tema" : "temas"}</small></span></div>`;
-    }).join("");
-    fichasListas = true;
-  } catch {}
-}
 
 // La primera vez (o al tocar su nombre arriba) el alumno escribe su nombre completo y su grupo.
 function pedirNombre() {
@@ -320,7 +310,7 @@ function practicar(id) {
           ${ej.tipo === "opcion" ? `
           <div class="opciones-ej" role="radiogroup">${ej.opciones.map((o, k) => `<button type="button" class="op" role="radio" aria-pressed="false" data-i="${i}" data-k="${k}">${conFormulas(o)}</button>`).join("")}<input type="hidden" data-i="${i}" data-k="0"></div>`
           : `<div class="campos">${ej.campos.map((c, k) => `
-            <label class="campo-linea"><span class="rot">${c ? tex(c) + " =" : ej.tipo === "intervalo" ? "Intervalo" : ej.tipo === "desigualdad" ? "Desigualdad" : "Respuesta"}</span>
+            <label class="campo-linea"><span class="rot">${c ? tex(c) + " =" : ej.tipo === "intervalo" ? "Intervalo" : ej.tipo === "desigualdad" ? "Desigualdad" : "Respuesta"}<button type="button" class="mostrar-simbolos" tabindex="-1">Símbolos</button></span>
               <span class="marco"><input data-i="${i}" data-k="${k}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="next" placeholder="${ej.tipo === "intervalo" ? "por ejemplo [-2, 5)" : ej.tipo === "desigualdad" ? "por ejemplo -2 <= x < 5" : "escribe aquí"}"></span></label>`).join("")}</div>`}
           <div class="lectura vacia" id="vp${i}"><span class="rot">Lectura</span><span class="val"></span></div>
           <div class="veredicto oculto" id="fb${i}"></div>

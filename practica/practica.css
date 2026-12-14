@@ -527,3 +527,49 @@ body.en-acceso .barra .marca { visibility: hidden; }
 .sello i { font-family: KaTeX_Main, serif; font-size: 22px; line-height: 1; display: block; transform: translateY(-1px); }
 
 .riel .regla { margin-top: 8px; }
+
+/* ==========================================================================
+   Sin líneas verticales a la izquierda
+   ========================================================================== */
+.ejercicio { grid-template-columns: 1fr; gap: 18px; padding: 38px 0 36px; }
+.ejercicio .idx { display: flex; align-items: center; gap: 16px; padding-left: 0; }
+.ejercicio .idx::before { content: none; }
+.ejercicio .idx strong { font-size: 30px; line-height: 1; }
+.ejercicio .idx span { margin: 0; display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 10px; border-radius: 999px;
+  border: 1px solid var(--linea2); background: rgba(9, 23, 43, .55); font-size: 12.5px; color: var(--gris); transition: color .4s, border-color .4s, background .4s; }
+.ejercicio .idx span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--gris); transition: background .4s, box-shadow .4s; }
+.ejercicio.activo .idx span { border-color: rgba(23, 107, 255, .7); color: var(--hielo); }
+.ejercicio.activo .idx span::before { background: var(--electrico); box-shadow: 0 0 8px var(--electrico); }
+.ejercicio.respondido .idx span { border-color: rgba(66, 223, 255, .45); color: var(--hielo); }
+.ejercicio.respondido .idx span::before { background: var(--cian); box-shadow: 0 0 8px var(--cian); }
+.ejercicio.bien .idx span { border-color: rgba(66, 223, 255, .7); background: rgba(66, 223, 255, .1); color: var(--cian); }
+.ejercicio.bien .idx span::before { background: var(--cian); box-shadow: 0 0 8px var(--cian); }
+.ejercicio.mal .idx span { border-color: rgba(255, 107, 134, .6); background: rgba(255, 107, 134, .08); color: var(--error); }
+.ejercicio.mal .idx span::before { background: var(--error); box-shadow: 0 0 8px var(--error); }
+.ayuda { border-left: 0; padding: 12px 16px; border: 1px solid rgba(66, 223, 255, .18); border-radius: 10px; background: rgba(23, 107, 255, .06); }
+.toast { border-left: 1px solid var(--linea2); border-radius: 10px; }
+tbody tr.sel { box-shadow: none; background: rgba(23, 107, 255, .16); }
+.lista-temas .tm::before { content: none; }
+.lista-temas .tm { padding-left: 10px; border-radius: 8px; }
+@media (max-width: 700px) { .ejercicio { padding: 28px 0; } .ejercicio .idx strong { font-size: 26px; } }
+
+/* Cómo escribir: lo que se teclea arriba y cómo se ve abajo, alineado por columnas */
+.notacion { display: grid; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+.not-fila { display: grid; grid-template-columns: 84px repeat(7, minmax(max-content, 1fr)); gap: 10px; align-items: center; }
+.not-rot { font-size: 12.5px; color: var(--gris); }
+.notacion kbd { font-family: var(--num); font-size: 15px; color: var(--frio); padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(185, 232, 255, .28);
+  border-bottom-width: 2px; background: rgba(9, 23, 43, .7); white-space: nowrap; text-align: center; }
+.not-ver { text-align: center; color: var(--hielo); white-space: nowrap; }
+.not-ver .katex { font-size: 1.12em; }
+@media (max-width: 760px) { .not-fila { grid-template-columns: 70px repeat(7, max-content); } }
+
+/* Teclado de símbolos: panel flotante en computadora, barra completa en celular */
+.teclado { left: 50%; right: auto; bottom: 18px; transform: translateX(-50%); width: min(92vw, 860px); grid-template-columns: repeat(10, minmax(0, 1fr));
+  border: 1px solid rgba(185, 232, 255, .25); border-radius: 16px; background: rgba(6, 16, 34, .92); backdrop-filter: blur(12px); padding: 8px; box-shadow: 0 20px 50px rgba(0, 0, 0, .5); }
+.teclado button { border-radius: 10px; min-height: 42px; cursor: pointer; }
+.teclado button:hover { border-color: var(--cian); }
+.teclado .cerrar-teclado { grid-column: span 2; font-family: var(--sans); font-size: 13px; color: var(--gris); }
+.mostrar-simbolos { margin-left: 12px; background: none; border: 0; padding: 0; color: var(--cian); font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline dotted; }
+@media (pointer: coarse), (max-width: 760px) {
+  .teclado { left: 0; right: 0; bottom: auto; transform: none; width: auto; border-radius: 0; border-width: 1px 0 0; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}

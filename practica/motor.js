@@ -179,7 +179,8 @@ export function normalizar(t) {
   return String(t || "")
     .trim()
     .replace(/[×·⋅]/g, "*").replace(/÷/g, "/").replace(/−/g, "-")
-    .replace(/√/g, "sqrt").replace(/π/g, "pi")
+    .replace(/√\s*(\d+(?:\.\d+)?|[a-zA-Z])/g, "sqrt($1)").replace(/√/g, "sqrt").replace(/π/g, "pi").replace(/∞/g, "Infinity")
+    .replace(/≤/g, "<=").replace(/≥/g, ">=")
     .replace(/\bsen\b/g, "sin").replace(/\btg\b/g, "tan").replace(/\bln\b/g, "log")
     .replace(/(\d),(\d{1,2})(?!\d)/g, "$1.$2"); // 2,5 → 2.5
 }
