@@ -474,3 +474,8 @@ a.btn { text-decoration: none; }
 .entrada-caja .aviso { margin-top: 12px; font-family: var(--sans); font-size: 14px; }
 .entrada-caja .navegador-interno { margin-top: 22px; }
 .entrada-caja .navegador-interno p { margin: 0; color: var(--hielo); font-size: 14.5px; }
+
+/* Nombre: Épsilon. En cálculo, ε es la tolerancia que se hace tan chica como quieras. */
+.nombre-sitio i, .sello i { font-family: KaTeX_Math, "Times New Roman", serif; font-style: italic; font-weight: 400; color: var(--cian); }
+.nombre-sitio i { margin-left: 4px; font-size: 1.1em; }
+.sello i { font-size: 21px; }
