@@ -371,3 +371,9 @@ textarea.campo { font-family: var(--mono); font-size: 12px; }
 .op:disabled:not([aria-pressed="true"]) { opacity: .45; }
 svg.recta { display: block; width: 100%; max-width: 520px; height: auto; margin: 18px 0 4px; }
 .tema-listo { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--linea); }
+
+/* Registro del nombre */
+.registro { display: grid; gap: 26px; margin-top: 40px; max-width: 520px; }
+.registro .campo-linea { min-width: 0; }
+.nombre-btn { background: none; border: 0; padding: 0; color: var(--frio); font: inherit; font-size: 14px; cursor: pointer; text-align: right; border-bottom: 1px dotted var(--gris); }
+.nombre-btn:hover { color: var(--cian); border-color: var(--cian); }

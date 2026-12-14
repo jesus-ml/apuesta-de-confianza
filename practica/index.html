@@ -30,7 +30,7 @@
     <div class="marca" id="inicio"><strong>Práctica</strong></div>
     <div class="usuario oculto" id="usuario">
       <img id="foto" alt="">
-      <div class="quien"><span class="micro">Operador</span><span id="nombre"></span></div>
+      <div class="quien"><span class="micro">Alumno</span><button type="button" id="nombre" class="nombre-btn" title="Cambiar mi nombre"></button></div>
       <button class="btn chico" id="b-salir">Salir</button>
     </div>
   </header>
@@ -66,6 +66,23 @@
         <text id="pendiente" x="-160" y="184" fill="#71849E" font-family="Martian Mono, monospace" font-size="11">f'(x) = 0.000</text>
         <text x="-160" y="-176" fill="#71849E" font-family="Schibsted Grotesk, sans-serif" font-size="13">pendiente de la tangente</text>
       </svg>
+    </div>
+  </section>
+
+  <!-- REGISTRO DEL NOMBRE -->
+  <section id="v-registro" class="oculto">
+    <div class="mod-cab">
+      <div class="mod-id"><span class="paso"><i>n</i> = 0</span>Tus datos</div>
+      <h1 class="titular">¿Cómo te<br><em>llamas?</em></h1>
+      <p class="lead">Escribe tu nombre completo como aparece en la lista de tu grupo. Así tu profe sabe de quién es cada intento.</p>
+      <form id="f-registro" class="registro" autocomplete="on">
+        <label class="campo-linea"><span class="rot">Nombre completo</span>
+          <span class="marco"><input id="r-nombre" name="name" autocomplete="name" maxlength="80" required placeholder="Nombre y apellidos"></span></label>
+        <label class="campo-linea"><span class="rot">Grupo (opcional)</span>
+          <span class="marco"><input id="r-grupo" maxlength="20" placeholder="por ejemplo 1A"></span></label>
+        <div class="acciones" style="margin-top:8px"><button class="btn pri" id="b-registro" type="submit">Guardar y continuar</button><span class="aviso" id="aviso-registro" role="alert"></span></div>
+        <p class="micro" id="r-google"></p>
+      </form>
     </div>
   </section>
 
@@ -117,15 +134,15 @@
 </div>
 
 <script type="module">
-import { auth, db, ref, get, set, push, serverTimestamp, onAuthStateChanged, entrarGoogle, salir, conGoogle, esc, conFormulas, tex, ordenar } from "./fb.js";
+import { auth, db, ref, get, set, update, push, serverTimestamp, onAuthStateChanged, entrarGoogle, salir, conGoogle, esc, conFormulas, tex, ordenar } from "./fb.js";
 import { armarIntento, revisar, respuestaTex, aTex } from "./motor.js";
 import { modulo } from "./escena.js";
 
 const $ = (id) => document.getElementById(id);
-const VISTAS = ["v-login", "v-materias", "v-temas", "v-practica"];
+const VISTAS = ["v-login", "v-registro", "v-materias", "v-temas", "v-practica"];
 const ver = (v) => { VISTAS.forEach((x) => $(x).classList.toggle("oculto", x !== v)); document.body.classList.toggle("en-acceso", v === "v-login"); scrollTo(0, 0); };
 const dos = (n) => String(n).padStart(2, "0");
-let usuario = null, materias = {}, todosTemas = {}, temas = {}, mid = null, tid = null, actual = [], inicio = 0, calificado = false;
+let perfil = {}, usuario = null, materias = {}, todosTemas = {}, temas = {}, mid = null, tid = null, actual = [], inicio = 0, calificado = false;
 
 // ---------- Instrumento de la portada: tangente que recorre una curva (la derivada, literal) ----------
 (function instrumento() {
@@ -157,7 +174,7 @@ $("b-google").onclick = async () => {
   try { await entrarGoogle(); } catch (e) { $("aviso-login").textContent = "No se pudo entrar: " + (e.code || e.message); }
 };
 $("b-salir").onclick = () => salir();
-$("inicio").onclick = $("inicio-riel").onclick = () => usuario && mostrarMaterias();
+$("inicio").onclick = $("inicio-riel").onclick = () => usuario && perfil?.confirmado && mostrarMaterias();
 $("m-materias").onclick = $("m-materias2").onclick = () => mostrarMaterias();
 $("m-temas").onclick = () => mostrarTemas(mid);
 $("b-volver").onclick = () => mostrarTemas(mid);
@@ -166,12 +183,51 @@ $("b-otra").onclick = () => practicar(tid);
 onAuthStateChanged(auth, async (u) => {
   if (!conGoogle(u)) { usuario = null; $("usuario").classList.add("oculto"); modulo(0, "00"); ver("v-login"); return; }
   usuario = u;
-  $("nombre").textContent = u.displayName || u.email;
   $("foto").src = u.photoURL || ""; $("foto").classList.toggle("oculto", !u.photoURL);
   $("usuario").classList.remove("oculto");
-  set(ref(db, "practica/alumnos/" + u.uid), { nombre: (u.displayName || u.email).slice(0, 80), email: u.email || "", ultimo: serverTimestamp() }).catch(() => {});
+  const rAl = ref(db, "practica/alumnos/" + u.uid);
+  const google = (u.displayName || "").slice(0, 80);
+  perfil = (await get(rAl).catch(() => null))?.val() || null;
+  if (!perfil) {
+    perfil = { nombre: (google || u.email).slice(0, 80), nombreGoogle: google, email: u.email || "", confirmado: false };
+    await set(rAl, { ...perfil, ultimo: serverTimestamp() }).catch(() => {});
+  } else {
+    update(rAl, { email: u.email || "", nombreGoogle: google, ultimo: serverTimestamp() }).catch(() => {});
+  }
+  $("nombre").textContent = perfil.nombre;
   const [sm, st] = await Promise.all([get(ref(db, "practica/materias")), get(ref(db, "practica/temas"))]);
   materias = sm.val() || {}; todosTemas = st.val() || {};
+  if (!perfil.confirmado) return pedirNombre();
+  entrar();
+});
+
+// La primera vez (o al tocar su nombre arriba) el alumno escribe su nombre completo y su grupo.
+function pedirNombre() {
+  $("r-nombre").value = perfil.nombre || "";
+  $("r-grupo").value = perfil.grupo || "";
+  $("r-google").textContent = usuario.email ? "Cuenta de Google: " + usuario.email : "";
+  $("aviso-registro").textContent = "";
+  modulo(0, "00");
+  ver("v-registro");
+  setTimeout(() => $("r-nombre").focus(), 300);
+}
+$("nombre").onclick = () => usuario && pedirNombre();
+$("f-registro").onsubmit = async (e) => {
+  e.preventDefault();
+  const nombre = $("r-nombre").value.replace(/\s+/g, " ").trim(), grupo = $("r-grupo").value.replace(/\s+/g, " ").trim();
+  if (nombre.split(" ").filter((p) => p.length > 1).length < 2) { $("aviso-registro").textContent = "Escribe tu nombre y al menos un apellido."; return; }
+  $("b-registro").disabled = true;
+  try {
+    await update(ref(db, "practica/alumnos/" + usuario.uid), { nombre: nombre.slice(0, 80), grupo: grupo.slice(0, 20), confirmado: true });
+    perfil = { ...perfil, nombre, grupo, confirmado: true };
+    $("nombre").textContent = nombre;
+    entrar();
+  } catch (err) {
+    $("aviso-registro").textContent = "No se pudo guardar (" + (err.code || err.message) + "). Inténtalo otra vez.";
+  } finally { $("b-registro").disabled = false; }
+};
+
+function entrar() {
   const q = new URLSearchParams(location.search);
   if (q.get("m") && materias[q.get("m")]) {
     cargarTemas(q.get("m"));
@@ -179,7 +235,7 @@ onAuthStateChanged(auth, async (u) => {
     return mostrarTemas(q.get("m"));
   }
   mostrarMaterias();
-});
+}
 
 const visibles = (obj) => ordenar(obj).filter(([, t]) => t.activo !== false);
 

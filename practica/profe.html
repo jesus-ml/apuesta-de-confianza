@@ -52,7 +52,7 @@
       <div class="filtros">
         <label class="micro">Materia<select id="f-materia"></select></label>
         <label class="micro">Tema<select id="f-tema"></select></label>
-        <label class="micro">Alumno<input class="campo" id="f-buscar" placeholder="Buscar por nombre o correo" style="width:240px"></label>
+        <label class="micro">Alumno<input class="campo" id="f-buscar" placeholder="Nombre, correo o grupo" style="width:240px"></label>
         <button class="btn azul chico" id="b-csv">Descargar CSV</button>
         <span class="resumen" id="resumen"></span>
       </div>
@@ -143,7 +143,7 @@ function filas() {
   const uids = new Set([...Object.keys(alumnos), ...Object.keys(intentos)]);
   for (const uid of uids) {
     const a = alumnos[uid] || { nombre: "(sin nombre)", email: "" };
-    if (q && !(a.nombre + " " + a.email).toLowerCase().includes(q)) continue;
+    if (q && !(a.nombre + " " + a.email + " " + (a.grupo || "") + " " + (a.nombreGoogle || "")).toLowerCase().includes(q)) continue;
     let alguno = false;
     for (const [mid, porTema] of Object.entries(intentos[uid] || {})) {
       if (fm && mid !== fm) continue;
@@ -166,7 +166,7 @@ function pintarTabla() {
   const fs = filas();
   const nAl = new Set(fs.map((f) => f.uid)).size, nInt = fs.reduce((s, f) => s + f.n, 0);
   $("resumen").textContent = `${nAl} ${nAl === 1 ? "alumno" : "alumnos"}, ${nInt} ${nInt === 1 ? "intento" : "intentos"}`;
-  $("tabla").innerHTML = fs.length ? fs.map((f, i) => `<tr data-i="${i}"><td>${esc(f.a.nombre)}<small>${esc(f.a.email)}</small></td><td>${esc(temas[f.mid]?.[f.tid]?.nombre || f.tid)}<small>${esc(materias[f.mid]?.nombre || f.mid)}</small></td><td class="num">${String(f.n).padStart(2, "0")}</td><td>${cl(f.mejor)}</td><td>${cl(f.ultimo)}</td><td>${cl(f.prom)}</td><td class="num">${f.ultima ? fecha(f.ultima) : "—"}</td></tr>`).join("")
+  $("tabla").innerHTML = fs.length ? fs.map((f, i) => `<tr data-i="${i}"><td>${esc(f.a.nombre)}${f.a.confirmado === false ? ' <span class="pill r" title="Todavía no confirma su nombre completo">sin confirmar</span>' : ""}<small>${esc(f.a.email)}${f.a.grupo ? ", grupo " + esc(f.a.grupo) : ""}</small>${f.a.nombreGoogle && f.a.nombreGoogle !== f.a.nombre ? `<small>En Google: ${esc(f.a.nombreGoogle)}</small>` : ""}</td><td>${esc(temas[f.mid]?.[f.tid]?.nombre || f.tid)}<small>${esc(materias[f.mid]?.nombre || f.mid)}</small></td><td class="num">${String(f.n).padStart(2, "0")}</td><td>${cl(f.mejor)}</td><td>${cl(f.ultimo)}</td><td>${cl(f.prom)}</td><td class="num">${f.ultima ? fecha(f.ultima) : "—"}</td></tr>`).join("")
     : `<tr><td colspan="7" class="vacio">Todavía no hay intentos con este filtro.</td></tr>`;
   $("tabla").querySelectorAll("tr[data-i]").forEach((tr) => tr.onclick = () => { $("tabla").querySelectorAll("tr").forEach((x) => x.classList.toggle("sel", x === tr)); historial(fs[+tr.dataset.i]); });
   if (!fs.length) $("historial").innerHTML = "";
@@ -182,8 +182,8 @@ function historial(f) {
 }
 
 $("b-csv").onclick = () => {
-  const fs = filas(), rows = [["alumno", "correo", "materia", "tema", "intento", "fecha", "aciertos", "total", "calificacion", "minutos"]];
-  fs.forEach((f) => f.ints.forEach((x, k) => rows.push([f.a.nombre, f.a.email, materias[f.mid]?.nombre || f.mid, temas[f.mid]?.[f.tid]?.nombre || f.tid, k + 1, x.t ? new Date(x.t).toLocaleString("es-MX") : "", x.aciertos, x.total, x.cal, x.seg ? (x.seg / 60).toFixed(1) : ""])));
+  const fs = filas(), rows = [["alumno", "correo", "grupo", "nombre_en_google", "materia", "tema", "intento", "fecha", "aciertos", "total", "calificacion", "minutos"]];
+  fs.forEach((f) => f.ints.forEach((x, k) => rows.push([f.a.nombre, f.a.email, f.a.grupo || "", f.a.nombreGoogle || "", materias[f.mid]?.nombre || f.mid, temas[f.mid]?.[f.tid]?.nombre || f.tid, k + 1, x.t ? new Date(x.t).toLocaleString("es-MX") : "", x.aciertos, x.total, x.cal, x.seg ? (x.seg / 60).toFixed(1) : ""])));
   const csv = "﻿" + rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "intentos_practica.csv"; a.click();
 };
