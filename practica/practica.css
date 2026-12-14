@@ -660,3 +660,76 @@ body.velado #ejercicios { filter: blur(16px); }
 
 .historial .it .marca-r { line-height: 1.5; }
 .historial .it { grid-template-columns: 74px 1fr; }
+
+
+/* ==========================================================================
+   AMBIENTE DE CONSOLA EN TODA LA PÁGINA
+   Fondo de torres de vidrio, paneles translúcidos, barra de selección luminosa
+   y botones con brillo. Solo estilo: no cambia la notación, el teclado ni el celular.
+   ========================================================================== */
+.fondo-torres { position: fixed; inset: 0; z-index: 0; pointer-events: none; transition: opacity 1.2s ease, filter 1.2s ease; }
+.fondo-torres canvas { display: block; }
+body:not(.en-acceso) .fondo-torres { opacity: .55; filter: blur(1.5px) saturate(.9); }
+.atmos { display: none; }
+
+/* Vistas que entran con un desvanecido suave, como al cambiar de menú */
+#v-materias:not(.oculto), #v-temas:not(.oculto), #v-practica:not(.oculto), #v-registro:not(.oculto), #v-panel:not(.oculto) { animation: entrarMenu .9s var(--ease) both; }
+@keyframes entrarMenu { from { opacity: 0; transform: scale(.985); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+
+/* Títulos ligeros con brillo */
+.titular { font-family: "Exo 2", var(--sans); font-weight: 300; letter-spacing: -.01em; text-shadow: 0 0 28px rgba(120, 190, 255, .35); }
+.titular em { font-weight: 500; letter-spacing: -.01em; color: #cfe9ff; }
+.fila .t { font-family: "Exo 2", var(--sans); font-weight: 300; letter-spacing: 0; }
+
+/* Menú de materias y temas: barra de selección luminosa */
+.indice { border-top: 0; display: grid; gap: 10px; }
+.fila { border: 1px solid rgba(140, 200, 255, .14); border-bottom: 1px solid rgba(140, 200, 255, .14); border-radius: 16px; padding: 24px 22px;
+  background: linear-gradient(180deg, rgba(20, 50, 100, .35), rgba(6, 18, 40, .45)); backdrop-filter: blur(6px); }
+.fila::before { left: 0; right: 0; top: 0; bottom: 0; height: auto; border-radius: 16px; transform: none; opacity: 0;
+  background: linear-gradient(90deg, rgba(120, 200, 255, .0), rgba(120, 200, 255, .22) 30%, rgba(170, 225, 255, .3) 50%, rgba(120, 200, 255, .22) 70%, rgba(120, 200, 255, 0));
+  transition: opacity .5s var(--ease); }
+.fila:hover::before, .fila:focus-visible::before { opacity: 1; animation: respirarSel 2.4s ease-in-out infinite; }
+.fila:hover { border-color: rgba(170, 225, 255, .55); box-shadow: 0 0 0 1px rgba(170, 225, 255, .15), 0 0 30px rgba(66, 160, 255, .35); }
+@keyframes respirarSel { 50% { opacity: .55; } }
+
+/* Ejercicios en paneles de vidrio */
+.ejercicio { border: 1px solid rgba(140, 200, 255, .16); border-radius: 18px; padding: 30px 28px; margin-bottom: 16px;
+  background: linear-gradient(180deg, rgba(18, 46, 96, .42), rgba(5, 14, 32, .55)); backdrop-filter: blur(8px);
+  box-shadow: inset 0 1px 0 rgba(200, 235, 255, .12); }
+.ejercicio.activo { border-color: rgba(120, 200, 255, .55); box-shadow: inset 0 1px 0 rgba(200, 235, 255, .18), 0 0 34px rgba(66, 160, 255, .28); }
+.ejercicio.bien { border-color: rgba(66, 223, 255, .55); }
+.ejercicio.mal { border-color: rgba(255, 107, 134, .45); }
+.instruccion { border: 1px solid rgba(140, 200, 255, .14); border-radius: 16px; padding: 16px 20px; background: rgba(6, 18, 40, .5); backdrop-filter: blur(6px); }
+.telemetria { border-radius: 14px; padding: 12px 16px; background: rgba(4, 12, 28, .82); backdrop-filter: blur(8px); border: 1px solid rgba(140, 200, 255, .12); }
+.segmentos i { border-radius: 99px; height: 4px; }
+.cierre { border: 1px solid rgba(140, 200, 255, .16); border-radius: 20px; padding: 40px 34px 30px; background: linear-gradient(180deg, rgba(18, 46, 96, .45), rgba(5, 14, 32, .6)); backdrop-filter: blur(8px); }
+.cierre::before { content: none; }
+
+/* Botones con brillo de época */
+.btn { border-radius: 999px; padding: 12px 22px; }
+.btn.pri, .pildora.pri { background: linear-gradient(180deg, #5aa6ff 0%, #2a78ff 48%, #1a5fe0 52%, #2457D6 100%); border-color: rgba(190, 225, 255, .5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 10px 30px -10px rgba(23, 107, 255, .9); }
+.btn:not(.pri):not(.peligro) { background: linear-gradient(180deg, rgba(60, 110, 190, .35), rgba(10, 30, 70, .55)); border-color: rgba(160, 210, 255, .35); }
+.op { border-radius: 12px; background: linear-gradient(180deg, rgba(40, 90, 170, .3), rgba(8, 24, 56, .55)); }
+.op[aria-pressed="true"] { background: linear-gradient(180deg, rgba(90, 170, 255, .45), rgba(30, 80, 190, .5)); box-shadow: 0 0 22px rgba(66, 160, 255, .4); }
+
+/* Encabezado y consola */
+.barra { background: linear-gradient(180deg, rgba(2, 6, 16, .65), rgba(2, 6, 16, 0)); }
+.tarjeta { border-radius: 16px; background: linear-gradient(180deg, rgba(18, 46, 96, .4), rgba(5, 14, 32, .55)); backdrop-filter: blur(6px); }
+.tarjeta::before, .tarjeta::after { content: none; }
+.historial details { border: 1px solid rgba(140, 200, 255, .12); border-radius: 14px; padding: 0 16px; margin-bottom: 8px; background: rgba(6, 18, 40, .5); }
+.historial details:last-child { border-bottom: 1px solid rgba(140, 200, 255, .12); }
+
+@media (max-width: 760px) {
+  .ejercicio { padding: 22px 16px; border-radius: 14px; }
+  .fila { padding: 18px 14px; }
+  .cierre { padding: 28px 18px 22px; }
+}
+.teclado button { min-width: 0; overflow: hidden; }
+.instruccion > *, .notacion { min-width: 0; max-width: 100%; }
+@media (max-width: 700px) { .instruccion { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .instruccion { display: block; overflow: hidden; }
+  .instruccion > .micro { display: block; margin-bottom: 10px; }
+  .notacion { overflow-x: auto; width: 100%; -webkit-overflow-scrolling: touch; }
+}

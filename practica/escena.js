@@ -176,7 +176,7 @@ if (cv) {
   }
 
   function bucle(t) {
-    if (!document.hidden && t - ultimo > 33) { ultimo = t; pintar(t); }
+    if (!document.hidden && t - ultimo > 33 && cv.offsetWidth > 0) { ultimo = t; pintar(t); }
     requestAnimationFrame(bucle);
   }
 
@@ -315,16 +315,6 @@ export function mosaico(canvas) {
       g.beginPath(); g.arc(Xp, Yp, rad, 0, Math.PI * 2); g.fillStyle = "#EAF4FF"; g.fill();
     }
     g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
-    // Ecuación y datos del sistema (su franja queda libre)
-
-    const tx0 = W > 900 ? cx0 : W / 2, ty0 = W > 900 ? H - 70 : H - 40;
-    g.font = "17px KaTeX_Main, 'Times New Roman', serif"; g.textAlign = "center";
-    g.shadowColor = "rgba(5,11,24,0.9)"; g.shadowBlur = 8;
-    g.fillStyle = "#EAF4FF";
-    g.fillText("m\u1d62 r\u0308\u1d62 = \u03a3 G m\u1d62 m\u2c7c (r\u2c7c \u2212 r\u1d62) / |r\u2c7c \u2212 r\u1d62|\u00b3", tx0, ty0);
-    g.fillStyle = "#B9E8FF"; g.font = "14px KaTeX_Main, 'Times New Roman', serif";
-    g.fillText("n = " + N + " cuerpos,  E = " + energia().E.toFixed(3).replace("-", "\u2212") + "  (sistema caótico)", tx0, ty0 + 24);
-    g.textAlign = "start"; g.shadowBlur = 0;
     if (reducido) return;
     if (document.body.classList.contains("en-acceso") && !document.hidden) requestAnimationFrame(cuadro);
     else { setTimeout(() => { previo = performance.now(); requestAnimationFrame(cuadro); }, 600); }
@@ -429,8 +419,10 @@ export function torres(canvas) {
     }
     g.globalCompositeOperation = "source-over";
     if (reducido) return;
-    if (document.body.classList.contains("en-acceso") && !document.hidden) requestAnimationFrame(cuadro);
-    else setTimeout(() => requestAnimationFrame(cuadro), 600);
+    // En la portada va a cuadro completo; en las demás pantallas, más ligero (fondo tenue)
+    if (document.hidden) setTimeout(() => requestAnimationFrame(cuadro), 600);
+    else if (document.body.classList.contains("en-acceso")) requestAnimationFrame(cuadro);
+    else setTimeout(() => requestAnimationFrame(cuadro), innerWidth < 760 ? 66 : 33);
   }
   requestAnimationFrame(cuadro);
 }
