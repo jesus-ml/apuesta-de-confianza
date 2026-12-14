@@ -50,7 +50,7 @@ export function recta(args) {
   for (let v = ini; v <= fin; v++) {
     const largo = v % paso === 0 ? 6 : 3;
     marcas += `<line x1="${X(v)}" y1="${34 - largo}" x2="${X(v)}" y2="${34 + largo}" stroke="#71849E"/>`;
-    if (v % paso === 0) marcas += `<text x="${X(v)}" y="58" text-anchor="middle" fill="#71849E" font-size="11" font-family="Martian Mono, monospace">${v}</text>`;
+    if (v % paso === 0) marcas += `<text x="${X(v)}" y="58" text-anchor="middle" fill="#71849E" font-size="13" font-family="KaTeX_Main, serif">${v < 0 ? "−" + -v : v}</text>`;
   }
   const punto = (v, cerrado) => `<circle cx="${X(v)}" cy="34" r="6" fill="${cerrado ? "#42DFFF" : "#050B18"}" stroke="#42DFFF" stroke-width="2"/>`;
   return `<svg class="recta" viewBox="0 0 ${W} ${H}" role="img" aria-label="Recta real">

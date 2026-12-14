@@ -239,6 +239,9 @@ export function revisar(ej, entradas) {
   }
 }
 
+// Índice de la opción correcta (tipo «opcion»).
+export function opcionCorrecta(ej) { return Number(M().evaluate(ej.respuestas[0], ej.valores)); }
+
 // Respuesta correcta en LaTeX, para mostrarla después de calificar.
 export function respuestaTex(ej) {
   if (ej.tipo === "intervalo") { const e = esperadoIntervalo(ej); return intervaloTex(e.lo, e.hi, e.ci, e.cd); }

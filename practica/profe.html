@@ -88,7 +88,7 @@
 
 <script type="module">
 import { auth, db, ref, get, set, update, onValue, remove, onAuthStateChanged, entrarGoogle, salir, esAdmin, conGoogle, esc, conFormulas, tex, slug, ordenar, fecha } from "./fb.js";
-import { generar, revisar, respuestaTex, aTex } from "./motor.js";
+import { generar, revisar, respuestaTex, aTex, opcionCorrecta } from "./motor.js";
 import { BANCOS } from "./bancos.js";
 import { modulo } from "./escena.js";
 
@@ -166,7 +166,7 @@ function pintarTabla() {
   const fs = filas();
   const nAl = new Set(fs.map((f) => f.uid)).size, nInt = fs.reduce((s, f) => s + f.n, 0);
   $("resumen").textContent = `${nAl} ${nAl === 1 ? "alumno" : "alumnos"}, ${nInt} ${nInt === 1 ? "intento" : "intentos"}`;
-  $("tabla").innerHTML = fs.length ? fs.map((f, i) => `<tr data-i="${i}"><td>${esc(f.a.nombre)}${f.a.confirmado === false ? ' <span class="pill r" title="Todavía no confirma su nombre completo">sin confirmar</span>' : ""}<small>${esc(f.a.email)}${f.a.grupo ? ", grupo " + esc(f.a.grupo) : ""}</small>${f.a.nombreGoogle && f.a.nombreGoogle !== f.a.nombre ? `<small>En Google: ${esc(f.a.nombreGoogle)}</small>` : ""}</td><td>${esc(temas[f.mid]?.[f.tid]?.nombre || f.tid)}<small>${esc(materias[f.mid]?.nombre || f.mid)}</small></td><td class="num">${String(f.n).padStart(2, "0")}</td><td>${cl(f.mejor)}</td><td>${cl(f.ultimo)}</td><td>${cl(f.prom)}</td><td class="num">${f.ultima ? fecha(f.ultima) : "—"}</td></tr>`).join("")
+  $("tabla").innerHTML = fs.length ? fs.map((f, i) => `<tr data-i="${i}"><td data-l="Alumno">${esc(f.a.nombre)}${f.a.confirmado === false ? ' <span class="pill r" title="Todavía no confirma su nombre completo">sin confirmar</span>' : ""}<small>${esc(f.a.email)}${f.a.grupo ? ", grupo " + esc(f.a.grupo) : ""}</small>${f.a.nombreGoogle && f.a.nombreGoogle !== f.a.nombre ? `<small>En Google: ${esc(f.a.nombreGoogle)}</small>` : ""}</td><td data-l="Tema">${esc(temas[f.mid]?.[f.tid]?.nombre || f.tid)}<small>${esc(materias[f.mid]?.nombre || f.mid)}</small></td><td data-l="Intentos" class="num">${String(f.n).padStart(2, "0")}</td><td data-l="Mejor">${cl(f.mejor)}</td><td data-l="Último">${cl(f.ultimo)}</td><td data-l="Promedio">${cl(f.prom)}</td><td data-l="Última vez" class="num">${f.ultima ? fecha(f.ultima) : "—"}</td></tr>`).join("")
     : `<tr><td colspan="7" class="vacio">Todavía no hay intentos con este filtro.</td></tr>`;
   $("tabla").querySelectorAll("tr[data-i]").forEach((tr) => tr.onclick = () => { $("tabla").querySelectorAll("tr").forEach((x) => x.classList.toggle("sel", x === tr)); historial(fs[+tr.dataset.i]); });
   if (!fs.length) $("historial").innerHTML = "";
@@ -176,7 +176,7 @@ function historial(f) {
   if (!f.ints.length) { $("historial").innerHTML = `<div class="vacio">${esc(f.a.nombre)}: sin intentos en este tema.</div>`; return; }
   $("historial").innerHTML = `<h2>${esc(f.a.nombre)}: ${esc(temas[f.mid]?.[f.tid]?.nombre || f.tid)}</h2>` + [...f.ints].reverse().map((x, k) => `
     <details><summary><span>Intento ${String(f.ints.length - k).padStart(2, "0")}</span><span class="sub">${fecha(x.t)}</span><span class="sub">${x.aciertos}/${x.total}${x.seg ? ", " + Math.round(x.seg / 60) + " min" : ""}</span><span class="pill ${x.cal >= 6 ? "v" : "r"}">${Number(x.cal).toFixed(1)}</span></summary>
-      ${(x.items || []).map((it, j) => `<div class="it"><span class="marca-r ${it.ok ? "ok" : "no"}">${String(j + 1).padStart(2, "0")} ${it.ok ? "bien" : "mal"}</span><div>${conFormulas(it.e)}<div style="margin-top:6px"><span class="sub">Escribió</span> <code>${esc(it.r || "(vacío)")}</code>&emsp;<span class="sub">Correcta</span> ${tex(it.c || "")}</div></div></div>`).join("")}
+      ${(x.items || []).map((it, j) => `<div class="it"><span class="marca-r ${it.ok ? "ok" : "no"}">${String(j + 1).padStart(2, "0")} ${it.ok ? "bien" : "mal"}</span><div>${conFormulas(it.e)}<div style="margin-top:6px"><span class="sub">Escribió</span> ${it.op ? conFormulas(it.r || "(nada)") : `<code>${esc(it.r || "(vacío)")}</code>`}&emsp;<span class="sub">Correcta</span> ${it.op ? conFormulas(it.c || "") : tex(it.c || "")}</div></div></div>`).join("")}
     </details>`).join("");
   $("historial").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -302,7 +302,7 @@ function probar(p, caja) {
   caja.classList.remove("oculto");
   try {
     const ej = generar(p);
-    caja.innerHTML = `<span class="rotulo" style="margin-top:0">Ejemplo generado</span><div>${conFormulas(ej.enunciado)}</div>${ej.opciones.length ? `<span class="rotulo">Opciones</span><div>${ej.opciones.map((o, k) => k + ": " + esc(o)).join("&emsp;")}</div>` : ""}<span class="rotulo">Respuesta esperada</span><div>${tex(respuestaTex(ej))}</div>
+    caja.innerHTML = `<span class="rotulo" style="margin-top:0">Ejemplo generado</span><div>${conFormulas(ej.enunciado)}</div>${ej.opciones.length ? `<span class="rotulo">Opciones</span><div>${ej.opciones.map((o, k) => tex(String(k)) + ": " + conFormulas(o)).join("&emsp;")}</div>` : ""}<span class="rotulo">Respuesta esperada</span><div>${ej.tipo === "opcion" ? conFormulas(ej.opciones[opcionCorrecta(ej)] || "") : tex(respuestaTex(ej))}</div>
       <span class="rotulo">Prueba de revisión</span><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><input class="campo" style="width:240px" placeholder="Escribe una respuesta"><span class="r"></span><button class="btn chico">Otro ejemplo</button></div>`;
     const inp = caja.querySelector("input");
     inp.oninput = () => { const vs = ej.tipo === "varios" ? inp.value.split(";") : [inp.value]; caja.querySelector(".r").innerHTML = (aTex(vs[0]) ? tex(aTex(vs[0])) + " " : "") + (revisar(ej, vs) ? '<span style="color:var(--cian);font-weight:600">Aceptada</span>' : '<span style="color:var(--error);font-weight:600">Rechazada</span>'); };

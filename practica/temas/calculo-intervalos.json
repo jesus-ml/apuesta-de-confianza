@@ -12,7 +12,7 @@
       "nEj": 10,
       "activo": true,
       "mostrarRespuesta": true,
-      "desc": "Clasificar intervalos, pasar de desigualdad a intervalo y transformar intervalos con expresiones lineales. Escribe los intervalos así: [-2, 5), (-inf, 3]. Las desigualdades así: -2 <= x < 5.",
+      "desc": "Clasificar intervalos, pasar de desigualdad a intervalo y transformar intervalos con expresiones lineales.",
       "plantillas": {
         "s2-clasifica": {
           "enunciado": "Clasifica el intervalo $[[intervalo(a, b, ci, cd)]]$.",
@@ -25,14 +25,14 @@
           "enunciado": "Clasifica $[[intervalo(lo, hi, ci, cd)]]$ e indica qué extremo finito tiene.",
           "variables": "lado = entero(0, 1)\nv = entero(-9, 9)\ncc = entero(0, 1)\nlo = lado == 0 ? -Infinity : v\nhi = lado == 0 ? v : Infinity\nci = lado == 0 ? 0 : cc\ncd = lado == 0 ? cc : 0\nr = cc == 1 ? 0 : 1",
           "tipo": "opcion",
-          "opciones": "Semirrecta cerrada en [[v]]; Semirrecta abierta en [[v]]; Intervalo cerrado; Intervalo abierto",
+          "opciones": "Semirrecta cerrada en $[[v]]$; Semirrecta abierta en $[[v]]$; Intervalo cerrado; Intervalo abierto",
           "respuesta": "r"
         },
         "s2-extremos": {
           "enunciado": "¿Qué extremos pertenecen al intervalo $[[intervalo(a, b, ci, cd)]]$?",
           "variables": "a = entero(-9, 4)\nb = a + entero(3, 9)\nci = entero(0, 1)\ncd = entero(0, 1)\nr = (ci == 1 and cd == 1) ? 0 : (ci == 1 ? 1 : (cd == 1 ? 2 : 3))",
           "tipo": "opcion",
-          "opciones": "Los dos; Solo [[a]]; Solo [[b]]; Ninguno",
+          "opciones": "Los dos; Solo $[[a]]$; Solo $[[b]]$; Ninguno",
           "respuesta": "r"
         },
         "s2-pertenece": {

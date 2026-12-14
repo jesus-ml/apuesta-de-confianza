@@ -29,7 +29,7 @@ if (cv) {
     // Ejes y marcas de medición cada 5°, rótulos cada 30°
     g.strokeStyle = "rgba(113,132,158,0.10)";
     g.beginPath(); g.moveTo(x - r * 1.08, y); g.lineTo(x + r * 1.08, y); g.moveTo(x, y - r * 1.08); g.lineTo(x, y + r * 1.08); g.stroke();
-    g.font = "300 10px 'Martian Mono', ui-monospace, monospace"; g.fillStyle = "rgba(113,132,158,0.55)"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = "11px KaTeX_Main, 'Times New Roman', serif"; g.fillStyle = "rgba(113,132,158,0.55)"; g.textAlign = "center"; g.textBaseline = "middle";
     for (let d = 0; d < 360; d += 5) {
       const a = (d * Math.PI) / 180, largo = d % 30 === 0 ? 12 : d % 10 === 0 ? 7 : 4;
       g.beginPath(); g.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.lineTo(x + Math.cos(a) * (r - largo), y + Math.sin(a) * (r - largo));
@@ -47,7 +47,7 @@ if (cv) {
   }
 
   function medir() {
-    dpr = Math.min(2, devicePixelRatio || 1);
+    dpr = Math.min(innerWidth < 760 ? 1.5 : 2, devicePixelRatio || 1);
     W = innerWidth; H = innerHeight;
     cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px";
     dibujarFijo(); pintar(0);

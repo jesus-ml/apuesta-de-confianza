@@ -377,3 +377,89 @@ svg.recta { display: block; width: 100%; max-width: 520px; height: auto; margin:
 .registro .campo-linea { min-width: 0; }
 .nombre-btn { background: none; border: 0; padding: 0; color: var(--frio); font: inherit; font-size: 14px; cursor: pointer; text-align: right; border-bottom: 1px dotted var(--gris); }
 .nombre-btn:hover { color: var(--cian); border-color: var(--cian); }
+
+/* ==========================================================================
+   Tipografía homogénea: matemáticas y números en LaTeX (KaTeX), interfaz en
+   Schibsted Grotesk. La monoespaciada queda solo para código en el panel.
+   ========================================================================== */
+:root { --num: KaTeX_Main, "Latin Modern Roman", "Times New Roman", serif; }
+.fila .n, .fila .m b, .ejercicio .idx strong, td.num, .medidor, .pill, #tm-reloj, #tm-num, #prog-num,
+.pestanas button span, .plantilla .cab-p strong, .historial .it .marca-r { font-family: var(--num); letter-spacing: 0; }
+.ejercicio .idx strong { font-size: 34px; font-weight: 400; }
+.fila .n { font-size: 17px; }
+.fila .m b { font-size: 24px; }
+td.num, .medidor { font-size: 15.5px; }
+#tm-num { font-size: 18px; }
+#tm-reloj { font-size: 11px; }
+#prog-num { font-size: 15px; }
+.campo-linea input { font-family: var(--num); font-size: 1.35rem; letter-spacing: .01em; }
+.campo-linea input::placeholder { font-family: var(--sans); font-size: 15px; }
+.op .katex { font-size: 1.05em; }
+.esperado .katex, .lectura .val .katex { font-size: 1.12em; }
+.notacion { display: flex; flex-wrap: wrap; gap: 10px 26px; }
+.ej-not { display: inline-flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.ej-not code { font-family: var(--num); font-size: 15px; background: none; border: 0; padding: 0; color: var(--hielo); }
+.ej-not .flecha { color: var(--gris); }
+.ej-not .katex { color: var(--frio); }
+
+/* Navegador interno (WhatsApp, Instagram…) */
+.navegador-interno { margin-top: 34px; padding: 18px 20px; border: 1px solid rgba(255, 107, 134, .45); background: rgba(255, 107, 134, .06); max-width: 520px; }
+.navegador-interno p { margin: 0; color: var(--hielo); }
+
+/* Teclado de símbolos (solo pantallas táctiles) */
+.teclado { position: fixed; left: 0; right: 0; z-index: 30; display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 4px; padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+  background: rgba(5, 11, 24, .97); border-top: 1px solid var(--linea2); }
+.teclado button { min-height: 44px; border: 1px solid var(--linea); background: var(--marino); color: var(--frio); border-radius: 2px; font-size: 15px; padding: 0; touch-action: manipulation; }
+.teclado button:active { background: var(--cobalto); }
+@media (max-width: 520px) { .teclado { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+
+/* ==========================================================================
+   Celular
+   ========================================================================== */
+@media (max-width: 760px) {
+  .lienzo { padding: 0 18px calc(150px + env(safe-area-inset-bottom)); }
+  .barra { padding-top: calc(16px + env(safe-area-inset-top)); }
+  .usuario { gap: 10px; }
+  .usuario img { display: none; }
+  .nombre-btn, #nombre { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+  .titular { font-size: clamp(2.3rem, 11vw, 3.4rem); }
+  .mod-cab { padding: 34px 0 24px; }
+  .especs div { grid-template-columns: 96px 1fr; }
+  .acceso { min-height: auto; padding-bottom: 40px; }
+  .btn { padding: 13px 18px; }
+  .fila .t { font-size: 1.45rem; }
+  .ejercicio .idx strong { font-size: 26px; }
+  .enun { font-size: 1.12rem; }
+  .enun .katex-display, .enun .katex { white-space: normal; }
+  .campo-linea { min-width: 100%; }
+  .campos { gap: 16px; }
+  .op { flex: 1 1 calc(50% - 10px); min-height: 46px; text-align: center; }
+  .instruccion { font-size: 13.5px; }
+  .notacion { gap: 8px 18px; }
+  .telemetria { padding: 10px 0; }
+  .cierre .acciones .btn { flex: 1 1 100%; justify-content: center; }
+  input.campo, select, textarea.campo { font-size: 16px; }
+  .lista-temas { position: static; }
+  .pestanas { overflow-x: auto; }
+  .pestanas button { white-space: nowrap; margin-right: 16px; }
+  .filtros label, .filtros input.campo { width: 100% !important; }
+  .resumen { margin-left: 0; }
+}
+
+td small { font-family: var(--sans); font-size: 12.5px; letter-spacing: 0; }
+.historial .it code { font-family: var(--num); font-size: 1.05em; }
+a.btn { text-decoration: none; }
+@media (max-width: 760px) {
+  .marca .rol { display: none; }
+  /* La tabla de calificaciones se vuelve una lista de fichas */
+  .tarjeta table, .tarjeta tbody, .tarjeta tr, .tarjeta td { display: block; width: 100%; }
+  .tarjeta thead { display: none; }
+  .tarjeta tbody tr { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px 14px; padding: 16px 4px; border-bottom: 1px solid var(--linea); }
+  .tarjeta td { padding: 0; border: 0; }
+  .tarjeta td[data-l="Alumno"], .tarjeta td[data-l="Tema"] { grid-column: 1 / -1; }
+  .tarjeta td[data-l]::before { content: attr(data-l); display: block; font-size: 11.5px; color: var(--gris); margin-bottom: 3px; }
+  .tarjeta td[data-l="Alumno"]::before { content: none; }
+  .medidor { grid-template-columns: 30px 1fr; }
+  .historial summary { grid-template-columns: 1fr auto; gap: 6px 12px; }
+}
+@media (max-width: 760px) { .tarjeta td[data-l]::before { font-family: var(--sans); } }

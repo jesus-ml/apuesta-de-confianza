@@ -69,3 +69,12 @@ Tipos: `numero`, `expresion` y `varios` (con `"campos": "x; y"` y respuestas sep
 3. Realtime Database → Reglas → pegar el contenido de `database.rules.json` y publicar.
 
 Los correos de profesor están en `practica/fb.js` (`ADMINS`) y en la regla `practica` de `database.rules.json`.
+
+## Pruebas
+
+```bash
+npm install
+npm test
+```
+
+Revisan el motor de ejercicios (todos los tipos de respuesta), que cada plantilla de cada banco y de `practica/temas/` genere ejercicios válidos y acepte su propia respuesta correcta, y que los bancos de la Apuesta de confianza estén bien formados.
