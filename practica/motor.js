@@ -24,6 +24,8 @@ function numTexto(v) {
   if (typeof v === "boolean") return v ? "1" : "0";
   if (v && typeof v === "object" && "re" in v) return String(v);
   const n = Number(v);
+  if (n === Infinity) return "\\infty";
+  if (n === -Infinity) return "-\\infty";
   if (!Number.isFinite(n)) return String(v);
   if (Number.isInteger(n)) return String(n);
   return String(Math.round(n * 1e4) / 1e4);
@@ -39,8 +41,77 @@ function funcionesSorteo(rnd) {
     coef: (a) => (a === 1 ? "" : a === -1 ? "-" : numTexto(a)),
     signo: (a) => (a < 0 ? "- " + numTexto(-a) : "+ " + numTexto(a)),
     signoCoef: (a) => (a === 1 ? "+" : a === -1 ? "-" : a < 0 ? "- " + numTexto(-a) : "+ " + numTexto(a)),
+    intervalo: (lo, hi, ci, cd) => intervaloTex(lo, hi, ci, cd),
+    desig: (lo, hi, ci, cd) => desigTex(lo, hi, ci, cd),
   };
 }
+
+// ---------- Intervalos ----------
+// Un intervalo se guarda como [lo, hi, ci, cd]: extremos (pueden ser ±Infinity) y 1 si el extremo está cerrado.
+export function intervaloTex(lo, hi, ci, cd) {
+  const izq = lo === -Infinity || !Number(ci) ? "(" : "[";
+  const der = hi === Infinity || !Number(cd) ? ")" : "]";
+  return izq + numTexto(lo) + ", " + numTexto(hi) + der;
+}
+export function desigTex(lo, hi, ci, cd) {
+  if (lo === -Infinity && hi === Infinity) return "x \\in \\mathbb{R}";
+  if (lo === -Infinity) return "x " + (Number(cd) ? "\\le " : "< ") + numTexto(hi);
+  if (hi === Infinity) return "x " + (Number(ci) ? "\\ge " : "> ") + numTexto(lo);
+  return numTexto(lo) + (Number(ci) ? " \\le " : " < ") + "x" + (Number(cd) ? " \\le " : " < ") + numTexto(hi);
+}
+function numExtremo(t) {
+  const x = normalizar(t).replace(/\binfinito\b|\binf\b|∞/gi, "Infinity").replace(/^\+/, "");
+  if (!x) throw new Error("vacío");
+  const v = Number(M().evaluate(x));
+  if (Number.isNaN(v)) throw new Error("no es número");
+  return v;
+}
+// Lee lo que escribió el alumno como intervalo: «[-2, 5)», «(-inf; 3]».
+export function leerIntervalo(t) {
+  const s = String(t || "").trim().replace(/−/g, "-");
+  const m = s.match(/^([\[(])(.*)([\])])$/);
+  if (!m) return null;
+  const partes = m[2].includes(";") ? m[2].split(";") : m[2].split(",");
+  if (partes.length !== 2) return null;
+  try { return { lo: numExtremo(partes[0]), hi: numExtremo(partes[1]), ci: m[1] === "[" ? 1 : 0, cd: m[3] === "]" ? 1 : 0 }; }
+  catch { return null; }
+}
+// Lee una desigualdad: «-2 <= x < 5», «x >= 6», «3 > x».
+export function leerDesigualdad(t) {
+  const s = String(t || "").replace(/≤|=</g, "<=").replace(/≥|=>/g, ">=").replace(/−/g, "-").replace(/\s+/g, "");
+  const p = s.split(/(<=|>=|<|>)/);
+  const menor = (o) => o === "<" || o === "<=", mayor = (o) => o === ">" || o === ">=", igual = (o) => o.includes("=") ? 1 : 0;
+  try {
+    if (p.length === 3) {
+      let [L, op, R] = p;
+      if (R === "x" && L !== "x") { [L, R] = [R, L]; op = { "<": ">", "<=": ">=", ">": "<", ">=": "<=" }[op]; }
+      if (L !== "x") return null;
+      const v = numExtremo(R);
+      return menor(op) ? { lo: -Infinity, hi: v, ci: 0, cd: igual(op) } : { lo: v, hi: Infinity, ci: igual(op), cd: 0 };
+    }
+    if (p.length === 5 && p[2] === "x") {
+      const [A, o1, , o2, B] = p;
+      if (menor(o1) && menor(o2)) return { lo: numExtremo(A), hi: numExtremo(B), ci: igual(o1), cd: igual(o2) };
+      if (mayor(o1) && mayor(o2)) return { lo: numExtremo(B), hi: numExtremo(A), ci: igual(o2), cd: igual(o1) };
+    }
+  } catch { return null; }
+  return null;
+}
+const mismoExtremo = (a, b) => (Number.isFinite(a) || Number.isFinite(b)) ? cerca(a, b, 1e-6) : a === b;
+function mismoIntervalo(x, y) {
+  if (!x || !y) return false;
+  if (!mismoExtremo(x.lo, y.lo) || !mismoExtremo(x.hi, y.hi)) return false;
+  // En ±∞ el corchete siempre está mal: el alumno debe usar paréntesis.
+  const ci = x.lo === -Infinity ? 0 : x.ci, cd = x.hi === Infinity ? 0 : x.cd;
+  if (y.lo === -Infinity && x.ci) return false;
+  if (y.hi === Infinity && x.cd) return false;
+  return ci === (y.lo === -Infinity ? 0 : Number(y.ci)) && cd === (y.hi === Infinity ? 0 : Number(y.cd));
+}
+function esperadoIntervalo(ej) {
+  const [lo, hi, ci, cd] = ej.respuestas.map((r) => Number(M().evaluate(r, ej.valores)));
+  return { lo, hi, ci: ci ? 1 : 0, cd: cd ? 1 : 0 };
+}
+const sinAcentos = (t) => String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 
 function lineas(txt) {
   return String(txt || "").split(/\n|;(?![^(]*\))/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
@@ -69,12 +140,15 @@ export function generar(pl, rnd = Math.random) {
   const campos = tipo === "varios" ? String(pl.campos || "").split(";").map((c) => c.trim()).filter(Boolean) : [""];
   while (tipo === "varios" && campos.length < respuestas.length) campos.push("");
 
+  const opciones = tipo === "opcion" ? String(pl.opciones || "").split(";").map((o) => o.trim().replace(/\[\[([^\]]+)\]\]/g, (_, e) => numTexto(M().evaluate(e, sc)))).filter(Boolean) : [];
+  const variosResp = tipo === "varios" || tipo === "intervalo" || tipo === "desigualdad";
   return {
     enunciado,
     tipo,
+    opciones,
     valores,
-    respuestas: tipo === "varios" ? respuestas : [respuestas[0] || "0"],
-    campos,
+    respuestas: variosResp ? respuestas : [respuestas[0] || "0"],
+    campos: tipo === "varios" ? campos : [""],
     variable: String(pl.variable || "x"),
     tolerancia: Number(pl.tolerancia) || 1e-6,
   };
@@ -111,6 +185,9 @@ export function normalizar(t) {
 }
 
 export function aTex(t) {
+  const s = String(t || "").trim();
+  if (/^[\[(].*[,;].*[\])]$/.test(s)) { const v = leerIntervalo(s); return v ? intervaloTex(v.lo, v.hi, v.ci, v.cd) : null; }
+  if (/[<>≤≥]/.test(s)) { const v = leerDesigualdad(s); return v ? desigTex(v.lo, v.hi, v.ci, v.cd) : null; }
   try { return M().parse(normalizar(t)).toTex(OPC); } catch { return null; }
 }
 
@@ -127,6 +204,14 @@ function cerca(a, b, tol) {
 // Revisa la respuesta. `entradas` es un arreglo de textos (uno por casilla).
 export function revisar(ej, entradas) {
   try {
+    if (ej.tipo === "intervalo") return mismoIntervalo(leerIntervalo(entradas[0]), esperadoIntervalo(ej));
+    if (ej.tipo === "desigualdad") return mismoIntervalo(leerDesigualdad(entradas[0]), esperadoIntervalo(ej));
+    if (ej.tipo === "opcion") {
+      const v = String(entradas[0] ?? "").trim(), ok = Number(M().evaluate(ej.respuestas[0], ej.valores));
+      if (!v) return false;
+      const i = /^\d+$/.test(v) ? Number(v) : ej.opciones.findIndex((o) => sinAcentos(o) === sinAcentos(v));
+      return i === ok;
+    }
     if (ej.tipo === "expresion") {
       const txt = normalizar(entradas[0]);
       if (!txt) return false;
@@ -156,6 +241,9 @@ export function revisar(ej, entradas) {
 
 // Respuesta correcta en LaTeX, para mostrarla después de calificar.
 export function respuestaTex(ej) {
+  if (ej.tipo === "intervalo") { const e = esperadoIntervalo(ej); return intervaloTex(e.lo, e.hi, e.ci, e.cd); }
+  if (ej.tipo === "desigualdad") { const e = esperadoIntervalo(ej); return desigTex(e.lo, e.hi, e.ci, e.cd); }
+  if (ej.tipo === "opcion") return "\\text{" + (ej.opciones[Number(M().evaluate(ej.respuestas[0], ej.valores))] || "").replace(/[{}\\]/g, "") + "}";
   const partes = ej.respuestas.map((r, i) => {
     let tex;
     if (ej.tipo === "expresion") {

@@ -102,7 +102,7 @@
       <div class="segmentos" id="prog-seg"></div>
       <span class="micro" id="prog-estado">En curso</span>
     </div>
-    <div class="instruccion"><span class="micro">Notación</span><span>Escribe <code>3x^2 - 4x + 1</code>, <code>2/3</code>, <code>sqrt(5)</code>, <code>sin(2x)</code> o <code>e^x</code>. Debajo de cada respuesta aparece la lectura del sistema para que confirmes que se entendió.</span></div>
+    <div class="instruccion"><span class="micro">Notación</span><span>Expresiones: <code>3x^2 - 4x + 1</code>, <code>2/3</code>, <code>sqrt(5)</code>, <code>sin(2x)</code>. Intervalos: <code>[-2, 5)</code>, <code>(-inf, 3]</code>. Desigualdades: <code>-2 &lt;= x &lt; 5</code>, <code>x &gt;= 6</code>. Debajo de tu respuesta aparece cómo la leyó el sistema.</span></div>
     <div id="ejercicios"></div>
     <div class="acciones" id="acc-calificar"><button class="btn pri" id="b-calificar">Revisar mis respuestas</button><span class="aviso" id="aviso-vacias" role="status"></span></div>
     <div class="cierre oculto" id="final">
@@ -232,18 +232,27 @@ function practicar(id) {
         <div class="idx"><strong>${dos(i + 1)}</strong><span id="st${i}">Pendiente</span></div>
         <div>
           <div class="enun">${conFormulas(ej.enunciado)}</div>
-          <div class="campos">${ej.campos.map((c, k) => `
-            <label class="campo-linea"><span class="rot">${c ? tex(c) + " =" : "Respuesta"}</span>
-              <span class="marco"><input data-i="${i}" data-k="${k}" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" placeholder="escribe aquí"></span></label>`).join("")}</div>
+          ${ej.tipo === "opcion" ? `
+          <div class="opciones-ej" role="radiogroup">${ej.opciones.map((o, k) => `<button type="button" class="op" role="radio" aria-pressed="false" data-i="${i}" data-k="${k}">${esc(o)}</button>`).join("")}<input type="hidden" data-i="${i}" data-k="0"></div>`
+          : `<div class="campos">${ej.campos.map((c, k) => `
+            <label class="campo-linea"><span class="rot">${c ? tex(c) + " =" : ej.tipo === "intervalo" ? "Intervalo" : ej.tipo === "desigualdad" ? "Desigualdad" : "Respuesta"}</span>
+              <span class="marco"><input data-i="${i}" data-k="${k}" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" placeholder="${ej.tipo === "intervalo" ? "por ejemplo [-2, 5)" : ej.tipo === "desigualdad" ? "por ejemplo -2 <= x < 5" : "escribe aquí"}"></span></label>`).join("")}</div>`}
           <div class="lectura vacia" id="vp${i}"><span class="rot">Lectura</span><span class="val"></span></div>
           <div class="veredicto oculto" id="fb${i}"></div>
         </div>
       </article>`).join("");
-    $("ejercicios").querySelectorAll("input").forEach((inp) => {
+    $("ejercicios").querySelectorAll(".op").forEach((b) => b.onclick = () => {
+      if (calificado) return;
+      const caja = b.parentElement;
+      caja.querySelectorAll(".op").forEach((x) => x.setAttribute("aria-pressed", x === b));
+      caja.querySelector("input").value = b.dataset.k;
+      progreso();
+    });
+    $("ejercicios").querySelectorAll("input:not([type=hidden])").forEach((inp) => {
       inp.oninput = () => { previa(+inp.dataset.i); progreso(); };
       inp.onfocus = () => $("ej" + inp.dataset.i).classList.add("activo");
       inp.onblur = () => $("ej" + inp.dataset.i).classList.remove("activo");
-      inp.onkeydown = (e) => { if (e.key === "Enter") { const todos = [...$("ejercicios").querySelectorAll("input")]; const s = todos[todos.indexOf(inp) + 1]; s ? s.focus() : $("b-calificar").focus(); } };
+      inp.onkeydown = (e) => { if (e.key === "Enter") { const todos = [...$("ejercicios").querySelectorAll("input:not([type=hidden])")]; const s = todos[todos.indexOf(inp) + 1]; s ? s.focus() : $("b-calificar").focus(); } };
     });
   }
   $("prog-seg").innerHTML = actual.map(() => "<i></i>").join("");
@@ -304,12 +313,12 @@ $("b-calificar").onclick = async () => {
       $("st" + i).textContent = ok ? "Correcto" : "Revisar";
       const s = $("prog-seg").children[i]; s.classList.remove("lleno"); s.classList.add(ok ? "ok" : "no");
     }, i * 140);
-    caja.querySelectorAll("input").forEach((x) => x.disabled = true);
+    caja.querySelectorAll("input, .op").forEach((x) => x.disabled = true);
     const fb = $("fb" + i); fb.classList.remove("oculto");
     const correcta = respuestaTex(ej);
     fb.innerHTML = ok ? `<span class="rot">Correcto</span>`
       : `<span class="rot">Incorrecto</span>` + (mostrar ? `<span class="esperado">Valor esperado&ensp;${tex(correcta)}</span>` : "");
-    return { e: ej.enunciado.slice(0, 600), r: ent.join(" ; ").slice(0, 200), c: correcta.slice(0, 300), ok };
+    return { e: ej.enunciado.slice(0, 600), r: (ej.tipo === "opcion" ? (ej.opciones[+ent[0]] ?? "") : ent.join(" ; ")).slice(0, 200), c: correcta.slice(0, 300), ok };
   });
   const total = actual.length;
   const cal = Math.round((aciertos / total) * 100) / 10;

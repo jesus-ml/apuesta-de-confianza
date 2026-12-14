@@ -79,6 +79,7 @@
         <h2 style="margin:0">Importar ejercicios</h2>
         <p class="sub" style="margin:0">Pega aquí el JSON que te genere Claude a partir de tus PDFs (una materia con sus temas, o una lista de ellas). Si el tema ya existe con el mismo id, se reemplaza.</p>
         <textarea class="campo" id="imp-json" style="min-height:260px" placeholder='{"materia": {"id": "calculo", "nombre": "Cálculo Diferencial"}, "temas": [ ... ]}'></textarea>
+        <div id="listos"></div>
         <div class="acciones" style="margin:0"><button class="btn pri" id="b-importar">Importar</button><button class="btn" id="b-ejemplos">Cargar bancos de ejemplo</button><span id="imp-aviso" class="micro"></span></div>
       </div>
     </div>
@@ -229,7 +230,7 @@ function abrir(mid, tid) {
   pintarArbol(); pintarEditor();
 }
 
-const TIPOS = { expresion: "Expresión (derivadas, simplificar…)", numero: "Un número", varios: "Varios números (x, y…)" };
+const TIPOS = { expresion: "Expresión (derivadas, simplificar…)", numero: "Un número", varios: "Varios números (x, y…)", intervalo: "Intervalo", desigualdad: "Desigualdad", opcion: "Opción múltiple" };
 function pintarEditor() {
   const b = borrador, enlace = new URL("index.html?m=" + encodeURIComponent(sel.mid) + "&t=" + encodeURIComponent(sel.tid), location.href).href;
   $("editor").innerHTML = `
@@ -279,7 +280,8 @@ function pintarPlantillas() {
         <label>Respuesta correcta<input class="campo" data-c="respuesta" value="${esc(p.respuesta)}"></label>
         <label class="${p.tipo === "expresion" ? "" : "oculto"}">Variable<input class="campo" data-c="variable" value="${esc(p.variable || "x")}"></label>
         <label class="${p.tipo === "varios" ? "" : "oculto"}">Casillas (separadas con ;)<input class="campo" data-c="campos" value="${esc(p.campos || "x; y")}"></label>
-        <label class="${p.tipo === "expresion" ? "oculto" : ""}">Tolerancia (opcional)<input class="campo" data-c="tolerancia" value="${esc(p.tolerancia ?? "")}" placeholder="0.01"></label>
+        <label class="${p.tipo === "opcion" ? "" : "oculto"}">Opciones (separadas con ;)<input class="campo" data-c="opciones" value="${esc(p.opciones || "")}" placeholder="Sí; No"></label>
+        <label class="${["numero", "varios"].includes(p.tipo) ? "" : "oculto"}">Tolerancia (opcional)<input class="campo" data-c="tolerancia" value="${esc(p.tolerancia ?? "")}" placeholder="0.01"></label>
       </div>
       <div class="prueba oculto"></div>
     </div>`).join("") || `<div class="vacio">Sin plantillas.</div>`;
@@ -300,10 +302,10 @@ function probar(p, caja) {
   caja.classList.remove("oculto");
   try {
     const ej = generar(p);
-    caja.innerHTML = `<span class="rotulo" style="margin-top:0">Ejemplo generado</span><div>${conFormulas(ej.enunciado)}</div><span class="rotulo">Respuesta esperada</span><div>${tex(respuestaTex(ej))}</div>
+    caja.innerHTML = `<span class="rotulo" style="margin-top:0">Ejemplo generado</span><div>${conFormulas(ej.enunciado)}</div>${ej.opciones.length ? `<span class="rotulo">Opciones</span><div>${ej.opciones.map((o, k) => k + ": " + esc(o)).join("&emsp;")}</div>` : ""}<span class="rotulo">Respuesta esperada</span><div>${tex(respuestaTex(ej))}</div>
       <span class="rotulo">Prueba de revisión</span><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><input class="campo" style="width:240px" placeholder="Escribe una respuesta"><span class="r"></span><button class="btn chico">Otro ejemplo</button></div>`;
     const inp = caja.querySelector("input");
-    inp.oninput = () => { const vs = inp.value.split(";"); caja.querySelector(".r").innerHTML = (aTex(vs[0]) ? tex(aTex(vs[0])) + " " : "") + (revisar(ej, vs) ? '<span style="color:var(--cian);font-weight:600">Aceptada</span>' : '<span style="color:var(--error);font-weight:600">Rechazada</span>'); };
+    inp.oninput = () => { const vs = ej.tipo === "varios" ? inp.value.split(";") : [inp.value]; caja.querySelector(".r").innerHTML = (aTex(vs[0]) ? tex(aTex(vs[0])) + " " : "") + (revisar(ej, vs) ? '<span style="color:var(--cian);font-weight:600">Aceptada</span>' : '<span style="color:var(--error);font-weight:600">Rechazada</span>'); };
     caja.querySelector("button").onclick = () => probar(p, caja);
   } catch (e) {
     caja.innerHTML = `<span style="color:var(--mal)">Error: ${esc(e.message)}</span>`;
@@ -319,7 +321,12 @@ function validarTema(t) {
       let ej;
       try { ej = generar(p); } catch (e) { throw new Error(`Plantilla ${i + 1}: ${e.message}`); }
       if (/\[\[/.test(ej.enunciado)) throw new Error(`Plantilla ${i + 1}: quedó un [[ ]] sin cerrar en el enunciado.`);
-      try { respuestaTex(ej); if (ej.tipo !== "expresion") ej.respuestas.forEach((r) => { if (!Number.isFinite(Number(math.evaluate(r, ej.valores)))) throw 0; }); }
+      try {
+        respuestaTex(ej);
+        if (ej.tipo === "numero" || ej.tipo === "varios") ej.respuestas.forEach((r) => { if (!Number.isFinite(Number(math.evaluate(r, ej.valores)))) throw 0; });
+        if (ej.tipo === "intervalo" || ej.tipo === "desigualdad") { if (ej.respuestas.length !== 4) throw 0; const [a, b] = ej.respuestas.map((r) => Number(math.evaluate(r, ej.valores))); if (!(a < b)) throw 0; }
+        if (ej.tipo === "opcion") { const r = Number(math.evaluate(ej.respuestas[0], ej.valores)); if (!(r >= 0 && r < ej.opciones.length)) throw 0; }
+      }
       catch { throw new Error(`Plantilla ${i + 1}: la respuesta «${p.respuesta}» no da un número con esas variables.`); }
     }
   });
@@ -356,6 +363,13 @@ $("b-importar").onclick = async () => {
   try { const n = await importar(JSON.parse($("imp-json").value)); $("imp-aviso").textContent = `Listo: ${n} temas importados.`; $("imp-json").value = ""; }
   catch (e) { $("imp-aviso").textContent = "Error: " + e.message; }
 };
+import("./temas/indice.js").then(({ LISTOS }) => {
+  $("listos").innerHTML = `<h2 style="margin:6px 0 0">Temas listos para importar</h2>` + LISTOS.map((t, i) => `<div class="tema-listo"><span><strong>${esc(t.nombre)}</strong> <span class="sub">${esc(t.materia)}</span></span><button class="btn chico" data-listo="${i}">Importar</button></div>`).join("");
+  $("listos").querySelectorAll("[data-listo]").forEach((b) => b.onclick = async () => {
+    try { const d = await (await fetch("temas/" + LISTOS[+b.dataset.listo].archivo, { cache: "no-store" })).json(); const n = await importar(d); b.textContent = "Importado"; b.disabled = true; toast(`Listo: ${n} tema importado`); }
+    catch (e) { toast("Error: " + e.message); }
+  });
+}).catch(() => {});
 $("b-ejemplos").onclick = async () => {
   try { const n = await importar(BANCOS); $("imp-aviso").textContent = `Listo: ${n} temas de ejemplo cargados.`; }
   catch (e) { $("imp-aviso").textContent = "Error: " + e.message; }
