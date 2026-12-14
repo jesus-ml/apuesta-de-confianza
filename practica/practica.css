@@ -518,7 +518,7 @@ body.en-acceso #reticula { opacity: 1; }
 
 body.en-acceso .barra .marca { visibility: hidden; }
 
-/* Nombre: leibniz.math */
+/* Nombre: quantix */
 .nombre-sitio span { color: var(--cian); font-weight: 500; }
 .nombre-grande { letter-spacing: .01em; }
 .nombre-grande span { font-family: "Michroma", var(--sans); font-style: normal; font-size: 1em; margin-left: 0; vertical-align: 0; letter-spacing: .01em;
@@ -628,3 +628,4 @@ body.arrancando .portada-texto .pildoras { animation-delay: 4.1s; }
 .nombre-sitio { font-family: "Exo 2", var(--sans); font-weight: 400; letter-spacing: .02em; }
 .nombre-sitio span { font-weight: 300; }
 @keyframes titulo { from { opacity: 0; filter: blur(14px) drop-shadow(0 0 0 rgba(0,0,0,0)); letter-spacing: .25em; } to { opacity: 1; filter: blur(0) drop-shadow(0 0 18px rgba(120, 190, 255, .45)); } }
+.nombre-grande span, .nombre-sitio span { margin-left: .01em; }
