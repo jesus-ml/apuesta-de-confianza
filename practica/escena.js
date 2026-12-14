@@ -29,7 +29,7 @@ if (cv) {
     // Ejes y marcas de medición cada 5°, rótulos cada 30°
     g.strokeStyle = "rgba(113,132,158,0.10)";
     g.beginPath(); g.moveTo(x - r * 1.08, y); g.lineTo(x + r * 1.08, y); g.moveTo(x, y - r * 1.08); g.lineTo(x, y + r * 1.08); g.stroke();
-    g.font = "10px 'Geist Mono', ui-monospace, monospace"; g.fillStyle = "rgba(113,132,158,0.55)"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = "300 10px 'Martian Mono', ui-monospace, monospace"; g.fillStyle = "rgba(113,132,158,0.55)"; g.textAlign = "center"; g.textBaseline = "middle";
     for (let d = 0; d < 360; d += 5) {
       const a = (d * Math.PI) / 180, largo = d % 30 === 0 ? 12 : d % 10 === 0 ? 7 : 4;
       g.beginPath(); g.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.lineTo(x + Math.cos(a) * (r - largo), y + Math.sin(a) * (r - largo));
@@ -97,15 +97,20 @@ const enlace = document.getElementById("tm-enlace");
 function telemetria() {
   if (reloj) {
     const s = Math.floor((Date.now() - t0) / 1000);
-    reloj.textContent = "T+" + [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n) => String(n).padStart(2, "0")).join(":");
+    reloj.textContent = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n) => String(n).padStart(2, "0")).join(":");
   }
-  if (enlace) { enlace.textContent = navigator.onLine ? "ENLACE ACTIVO" : "SIN ENLACE"; enlace.parentElement.classList.toggle("caido", !navigator.onLine); }
+  if (enlace) { enlace.textContent = navigator.onLine ? "En línea" : "Sin conexión"; enlace.parentElement.classList.toggle("caido", !navigator.onLine); }
 }
 telemetria(); setInterval(telemetria, 1000);
 addEventListener("online", telemetria); addEventListener("offline", telemetria);
 
 // Módulo activo en el riel (lo actualizan las páginas)
-export function modulo(texto) { const m = document.getElementById("tm-modulo"); if (m) m.textContent = texto; }
+// La posición del cursor en la regla indica en qué módulo está la persona (0 a 3).
+export function modulo(n, etiqueta) {
+  const t = document.getElementById("tm-num"), c = t?.parentElement;
+  if (t) t.textContent = etiqueta;
+  if (c) c.style.setProperty("--pos", 8 + Math.max(0, Math.min(3, Number(n) || 0)) * 28 + "%");
+}
 
 // ---------- Luz local bajo el cursor ----------
 document.addEventListener("pointermove", (e) => {

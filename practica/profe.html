@@ -7,7 +7,7 @@
 <title>Práctica: panel del profe</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=Martian+Mono:wght@300;400&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mathjs@13.2.0/lib/browser/math.js"></script>
@@ -18,22 +18,22 @@
 
 <aside class="riel" aria-hidden="true">
   <div class="sello">∂</div>
-  <div class="vertical">Consola del profesor <b id="tm-modulo">ACCESO RESTRINGIDO</b></div>
+  <div class="regla"><div class="cursor"><span id="tm-num">C1</span></div></div>
   <div class="datos">
-    <div class="estado"><i></i><span id="tm-enlace">ENLACE ACTIVO</span></div>
-    <span id="tm-reloj">T+00:00:00</span>
+    <div class="estado"><i></i><span id="tm-enlace">En línea</span></div>
+    <span id="tm-reloj">00:00:00</span>
   </div>
 </aside>
 
 <div class="lienzo">
   <header class="barra">
-    <div class="marca"><strong>Práctica</strong><span class="micro">Consola del profesor</span></div>
+    <div class="marca"><strong>Práctica</strong><span class="rol">consola del profesor</span></div>
     <div class="usuario oculto" id="usuario"><div class="quien"><span class="micro">Operador</span><span id="nombre"></span></div><button class="btn chico" id="b-salir">Salir</button></div>
   </header>
 
   <section id="v-login" class="acceso oculto" style="grid-template-columns:1fr">
     <div class="mod-cab">
-      <div class="mod-id micro">Acceso <b>/ Restringido</b></div>
+      <div class="mod-id"><span class="paso">∀</span>Solo cuentas de profesor</div>
       <h1 class="titular">Consola del<br><em>profesor.</em></h1>
       <p class="lead" id="login-texto">Entra con tu cuenta de Google de profesor.</p>
       <div class="accion"><button class="btn pri" id="b-google">Entrar con Google</button><div class="aviso" id="aviso-login" role="alert"></div></div>
@@ -42,7 +42,7 @@
 
   <section id="v-panel" class="oculto">
     <div class="mod-cab" style="padding-bottom:0">
-      <div class="mod-id micro">Consola <b>/ Seguimiento y contenido</b></div>
+      <div class="mod-id"><span class="paso">Σ</span>Seguimiento y contenido</div>
       <h1 class="titular" style="font-size:clamp(2.2rem,5vw,4.2rem)">Registro de <em>práctica.</em></h1>
     </div>
     <div class="pestanas" role="tablist"><button id="p-cal" aria-pressed="true"><span>01</span>Calificaciones</button><button id="p-temas" aria-pressed="false"><span>02</span>Temas y ejercicios</button><button id="p-imp" aria-pressed="false"><span>03</span>Importar</button></div>
@@ -108,7 +108,7 @@ onAuthStateChanged(auth, (u) => {
     $("v-login").classList.remove("oculto"); $("v-panel").classList.add("oculto");
     return;
   }
-  $("nombre").textContent = u.email; $("usuario").classList.remove("oculto"); modulo("CONSOLA / CALIFICACIONES");
+  $("nombre").textContent = u.email; $("usuario").classList.remove("oculto"); modulo(1, "C1");
   $("v-login").classList.add("oculto"); $("v-panel").classList.remove("oculto");
   const oir = (ruta, fn) => quitarOyentes.push(onValue(ref(db, ruta), (s) => fn(s.val() || {}), (e) => toast("Error de permisos al leer " + ruta + ". ¿Ya pegaste las reglas nuevas en Firebase?")));
   oir("practica/materias", (v) => { materias = v; pintarFiltros(); pintarArbol(); });
@@ -119,8 +119,8 @@ onAuthStateChanged(auth, (u) => {
 
 // ---------- pestañas ----------
 const PEST = { "p-cal": "s-cal", "p-temas": "s-temas", "p-imp": "s-imp" };
-const NOMBRES = { "p-cal": "CALIFICACIONES", "p-temas": "TEMAS Y EJERCICIOS", "p-imp": "IMPORTAR" };
-Object.keys(PEST).forEach((b) => $(b).onclick = () => { Object.entries(PEST).forEach(([bb, s]) => { $(bb).setAttribute("aria-pressed", bb === b); $(s).classList.toggle("oculto", bb !== b); }); modulo("CONSOLA / " + NOMBRES[b]); });
+const NOMBRES = { "p-cal": 1, "p-temas": 2, "p-imp": 3 };
+Object.keys(PEST).forEach((b) => $(b).onclick = () => { Object.entries(PEST).forEach(([bb, s]) => { $(bb).setAttribute("aria-pressed", bb === b); $(s).classList.toggle("oculto", bb !== b); }); modulo(NOMBRES[b], "C" + NOMBRES[b]); });
 
 // ---------- calificaciones ----------
 function pintarFiltros() {
@@ -174,8 +174,8 @@ function pintarTabla() {
 function historial(f) {
   if (!f.ints.length) { $("historial").innerHTML = `<div class="vacio">${esc(f.a.nombre)}: sin intentos en este tema.</div>`; return; }
   $("historial").innerHTML = `<h2>${esc(f.a.nombre)}: ${esc(temas[f.mid]?.[f.tid]?.nombre || f.tid)}</h2>` + [...f.ints].reverse().map((x, k) => `
-    <details><summary><span>INTENTO ${String(f.ints.length - k).padStart(2, "0")}</span><span class="sub">${fecha(x.t)}</span><span class="sub">${x.aciertos}/${x.total}${x.seg ? ", " + Math.round(x.seg / 60) + " MIN" : ""}</span><span class="pill ${x.cal >= 6 ? "v" : "r"}">${Number(x.cal).toFixed(1)}</span></summary>
-      ${(x.items || []).map((it, j) => `<div class="it"><span class="marca-r ${it.ok ? "ok" : "no"}">${String(j + 1).padStart(2, "0")} ${it.ok ? "OK" : "NO"}</span><div>${conFormulas(it.e)}<div style="margin-top:6px"><span class="sub">Escribió</span> <code>${esc(it.r || "(vacío)")}</code>&emsp;<span class="sub">Correcta</span> ${tex(it.c || "")}</div></div></div>`).join("")}
+    <details><summary><span>Intento ${String(f.ints.length - k).padStart(2, "0")}</span><span class="sub">${fecha(x.t)}</span><span class="sub">${x.aciertos}/${x.total}${x.seg ? ", " + Math.round(x.seg / 60) + " min" : ""}</span><span class="pill ${x.cal >= 6 ? "v" : "r"}">${Number(x.cal).toFixed(1)}</span></summary>
+      ${(x.items || []).map((it, j) => `<div class="it"><span class="marca-r ${it.ok ? "ok" : "no"}">${String(j + 1).padStart(2, "0")} ${it.ok ? "bien" : "mal"}</span><div>${conFormulas(it.e)}<div style="margin-top:6px"><span class="sub">Escribió</span> <code>${esc(it.r || "(vacío)")}</code>&emsp;<span class="sub">Correcta</span> ${tex(it.c || "")}</div></div></div>`).join("")}
     </details>`).join("");
   $("historial").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -191,7 +191,7 @@ $("b-csv").onclick = () => {
 function pintarArbol() {
   $("arbol").innerHTML = ordenar(materias).map(([mid, m]) => `
     <div class="mat"><span>${esc(m.nombre)}</span><span><button class="btn chico" data-ren="${esc(mid)}" title="Renombrar materia">Editar</button><button class="btn chico" data-nuevo="${esc(mid)}">+ Tema</button></span></div>
-    ${ordenar(temas[mid]).map(([tid, t]) => `<div class="tm ${sel && sel.mid === mid && sel.tid === tid ? "on" : ""}" data-m="${esc(mid)}" data-t="${esc(tid)}">${esc(t.nombre)}${t.activo === false ? ' <span class="micro" style="font-size:9px">oculto</span>' : ""}</div>`).join("") || `<div class="vacio" style="padding:8px 0">Sin temas</div>`}
+    ${ordenar(temas[mid]).map(([tid, t]) => `<div class="tm ${sel && sel.mid === mid && sel.tid === tid ? "on" : ""}" data-m="${esc(mid)}" data-t="${esc(tid)}">${esc(t.nombre)}${t.activo === false ? ' <span class="micro" style="font-size:11.5px">(oculto)</span>' : ""}</div>`).join("") || `<div class="vacio" style="padding:8px 0">Sin temas</div>`}
   `).join("") || `<div class="vacio">Sin materias todavía.</div>`;
   $("arbol").querySelectorAll(".tm").forEach((d) => d.onclick = () => abrir(d.dataset.m, d.dataset.t));
   $("arbol").querySelectorAll("[data-nuevo]").forEach((b) => b.onclick = () => nuevoTema(b.dataset.nuevo));
@@ -300,10 +300,10 @@ function probar(p, caja) {
   caja.classList.remove("oculto");
   try {
     const ej = generar(p);
-    caja.innerHTML = `<span class="rotulo" style="margin-top:0">EJEMPLO GENERADO</span><div>${conFormulas(ej.enunciado)}</div><span class="rotulo">RESPUESTA ESPERADA</span><div>${tex(respuestaTex(ej))}</div>
-      <span class="rotulo">PRUEBA DE REVISIÓN</span><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><input class="campo" style="width:240px" placeholder="Escribe una respuesta"><span class="r"></span><button class="btn chico">Otro ejemplo</button></div>`;
+    caja.innerHTML = `<span class="rotulo" style="margin-top:0">Ejemplo generado</span><div>${conFormulas(ej.enunciado)}</div><span class="rotulo">Respuesta esperada</span><div>${tex(respuestaTex(ej))}</div>
+      <span class="rotulo">Prueba de revisión</span><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><input class="campo" style="width:240px" placeholder="Escribe una respuesta"><span class="r"></span><button class="btn chico">Otro ejemplo</button></div>`;
     const inp = caja.querySelector("input");
-    inp.oninput = () => { const vs = inp.value.split(";"); caja.querySelector(".r").innerHTML = (aTex(vs[0]) ? tex(aTex(vs[0])) + " " : "") + (revisar(ej, vs) ? '<span style="color:var(--cian);font-family:var(--mono);font-size:11px;letter-spacing:.14em">ACEPTADA</span>' : '<span style="color:var(--error);font-family:var(--mono);font-size:11px;letter-spacing:.14em">RECHAZADA</span>'); };
+    inp.oninput = () => { const vs = inp.value.split(";"); caja.querySelector(".r").innerHTML = (aTex(vs[0]) ? tex(aTex(vs[0])) + " " : "") + (revisar(ej, vs) ? '<span style="color:var(--cian);font-weight:600">Aceptada</span>' : '<span style="color:var(--error);font-weight:600">Rechazada</span>'); };
     caja.querySelector("button").onclick = () => probar(p, caja);
   } catch (e) {
     caja.innerHTML = `<span style="color:var(--mal)">Error: ${esc(e.message)}</span>`;
