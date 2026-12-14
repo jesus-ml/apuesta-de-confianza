@@ -638,3 +638,8 @@ body.arrancando .portada-texto .pildoras { animation-delay: 4.1s; }
 .nombre-grande span { -webkit-text-fill-color: #42DFFF; }
 .nombre-sitio, .nombre-sitio span { font-family: "Michroma", var(--sans); font-weight: 400; font-size: 15px; letter-spacing: .03em; }
 .nombre-sitio { text-shadow: 0 0 12px rgba(120, 190, 255, .45); }
+
+/* Nombre quantix en Bruno Ace */
+.nombre-grande, .nombre-grande span, .nombre-sitio, .nombre-sitio span { font-family: "Bruno Ace", "Michroma", var(--sans); font-weight: 400; }
+.nombre-grande { letter-spacing: .02em; font-size: clamp(2.8rem, 6.8vw, 6.4rem); }
+.nombre-sitio, .nombre-sitio span { font-size: 16px; letter-spacing: .02em; }
