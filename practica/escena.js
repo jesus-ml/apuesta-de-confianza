@@ -217,10 +217,19 @@ export function modulo(n, etiqueta) {
 export function mosaico(canvas) {
   if (!canvas) return;
   const g = canvas.getContext("2d");
-  const W = 520, H = 560, d = Math.min(2, devicePixelRatio || 1);
-  canvas.width = W * d; canvas.height = H * d;
-  const cx0 = W / 2, cy0 = 245, EPS2 = 0.25 * 0.25, N = 5;
-  let R = 190;
+  // Ocupa toda la pantalla: el sistema se centra hacia la derecha en computadora y arriba en celular.
+  let W = 0, H = 0, d = 1, cx0 = 0, cy0 = 0, S = 200, R = 200;
+  const EPS2 = 0.25 * 0.25, N = 5;
+  function medirLienzo() {
+    W = innerWidth; H = innerHeight; d = Math.min(innerWidth < 760 ? 1.5 : 2, devicePixelRatio || 1);
+    canvas.width = W * d; canvas.height = H * d; canvas.style.width = W + "px"; canvas.style.height = H + "px";
+    const ancho = W > 900;
+    cx0 = ancho ? W * 0.66 : W * 0.5; cy0 = ancho ? H * 0.47 : H * 0.34;
+    S = Math.min(ancho ? W * 0.36 : W * 0.46, H * (ancho ? 0.42 : 0.3));
+    R = Math.min(R, S * 1.6);
+  }
+  medirLienzo();
+  addEventListener("resize", () => { clearTimeout(medirLienzo.t); medirLienzo.t = setTimeout(medirLienzo, 150); });
   const PALETA = [[66, 223, 255], [185, 232, 255], [42, 120, 255], [120, 200, 255], [234, 244, 255], [36, 87, 214]];
   let cuerpos = [], E0 = 0, alfa = 0, saliendo = false, tVida = 0;
 
@@ -280,7 +289,7 @@ export function mosaico(canvas) {
     // el zoom considera también las estelas, para que nada se salga del marco
     let alcance = Math.max(...radios);
     for (const c of cuerpos) for (let i = 0; i < c.rastro.length; i += 8) alcance = Math.max(alcance, Math.hypot(c.rastro[i][0], c.rastro[i][1]));
-    R += (Math.min(300, 205 / Math.max(0.6, alcance)) - R) * Math.min(1, dt * 1.2);
+    R += (Math.min(S * 1.6, S / Math.max(0.6, alcance)) - R) * Math.min(1, dt * 1.2);
     if ((lejos || tVida > 70) && !saliendo) saliendo = true;
     alfa = saliendo ? Math.max(0, alfa - dt * 0.9) : Math.min(1, alfa + dt * 0.8);
     if (saliendo && alfa === 0) { nuevaConfiguracion(); for (let k = 0; k < 400; k++) paso(0.002); }
@@ -294,12 +303,12 @@ export function mosaico(canvas) {
       const r = c.rastro, [cr, cg, cb] = c.color;
       for (let i = 1; i < r.length; i++) {
         const a = i / r.length;
-        g.strokeStyle = `rgba(${cr},${cg},${cb},${a * 0.8})`; g.lineWidth = 0.5 + a * 2.2;
+        g.strokeStyle = `rgba(${cr},${cg},${cb},${a * 0.8})`; g.lineWidth = (0.5 + a * 2.2) * Math.max(1, S / 240);
         g.beginPath(); g.moveTo(cx0 + r[i - 1][0] * R, cy0 + r[i - 1][1] * R); g.lineTo(cx0 + r[i][0] * R, cy0 + r[i][1] * R); g.stroke();
       }
     }
     for (const c of cuerpos) {
-      const Xp = cx0 + (c.x - X) * R, Yp = cy0 + (c.y - Y) * R, [cr, cg, cb] = c.color, rad = 3 + c.m * 2.6;
+      const Xp = cx0 + (c.x - X) * R, Yp = cy0 + (c.y - Y) * R, [cr, cg, cb] = c.color, rad = (3 + c.m * 2.6) * Math.max(1, S / 260);
       const luz = g.createRadialGradient(Xp, Yp, 0, Xp, Yp, rad * 5);
       luz.addColorStop(0, `rgba(${cr},${cg},${cb},0.5)`); luz.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
       g.fillStyle = luz; g.fillRect(Xp - rad * 5, Yp - rad * 5, rad * 10, rad * 10);
@@ -307,13 +316,14 @@ export function mosaico(canvas) {
     }
     g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
     // Ecuación y datos del sistema (su franja queda libre)
-    g.clearRect(0, H - 66, W, 66);
-    g.font = "16px KaTeX_Main, 'Times New Roman', serif"; g.textAlign = "center";
+
+    const tx0 = W > 900 ? cx0 : W / 2, ty0 = W > 900 ? H - 70 : H - 40;
+    g.font = "17px KaTeX_Main, 'Times New Roman', serif"; g.textAlign = "center";
     g.shadowColor = "rgba(5,11,24,0.9)"; g.shadowBlur = 8;
     g.fillStyle = "#EAF4FF";
-    g.fillText("m\u1d62 r\u0308\u1d62 = \u03a3 G m\u1d62 m\u2c7c (r\u2c7c \u2212 r\u1d62) / |r\u2c7c \u2212 r\u1d62|\u00b3", W / 2, H - 40);
+    g.fillText("m\u1d62 r\u0308\u1d62 = \u03a3 G m\u1d62 m\u2c7c (r\u2c7c \u2212 r\u1d62) / |r\u2c7c \u2212 r\u1d62|\u00b3", tx0, ty0);
     g.fillStyle = "#B9E8FF"; g.font = "14px KaTeX_Main, 'Times New Roman', serif";
-    g.fillText("n = " + N + " cuerpos,  E = " + energia().E.toFixed(3).replace("-", "\u2212") + "  (sistema caótico)", W / 2, H - 16);
+    g.fillText("n = " + N + " cuerpos,  E = " + energia().E.toFixed(3).replace("-", "\u2212") + "  (sistema caótico)", tx0, ty0 + 24);
     g.textAlign = "start"; g.shadowBlur = 0;
     if (reducido) return;
     if (document.body.classList.contains("en-acceso") && !document.hidden) requestAnimationFrame(cuadro);

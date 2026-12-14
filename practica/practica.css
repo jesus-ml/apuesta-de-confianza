@@ -573,3 +573,14 @@ tbody tr.sel { box-shadow: none; background: rgba(23, 107, 255, .16); }
 @media (pointer: coarse), (max-width: 760px) {
   .teclado { left: 0; right: 0; bottom: auto; transform: none; width: auto; border-radius: 0; border-width: 1px 0 0; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 }
+
+/* La simulación de n cuerpos ocupa toda la pantalla de inicio, detrás del título */
+.portada { grid-template-columns: 1fr; }
+.portada-texto { position: relative; z-index: 2; }
+.portada-mosaico { position: fixed; inset: 0; z-index: 1; width: auto; aspect-ratio: auto; pointer-events: none; animation: aparecer 1.6s .2s var(--ease) both; }
+.portada-mosaico canvas { width: 100%; height: 100%; filter: none; }
+.lienzo > .barra { position: relative; z-index: 3; }
+@media (max-width: 900px) {
+  .portada { align-content: end; min-height: calc(100vh - 120px); padding-bottom: 60px; }
+  .portada-mosaico { order: 0; width: auto; }
+}

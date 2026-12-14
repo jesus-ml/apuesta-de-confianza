@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mathjs@13.2.0/lib/browser/math.js"></script>
-<link rel="stylesheet" href="practica.css?v=20261214f">
+<link rel="stylesheet" href="practica.css?v=20261214g">
 </head>
 <body>
 <div class="atmos" aria-hidden="true"><canvas id="reticula"></canvas><div class="horizonte"></div><div class="grano"></div></div>
@@ -40,7 +40,6 @@
       <h1 class="nombre-grande">leibniz<span>.math</span></h1>
       <div class="pildoras">
         <button class="pildora pri" id="b-google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/></svg>Entrar con Google</button>
-        <a class="pildora" href="profe.html"><span class="ico">Σ</span>Soy profesor</a>
       </div>
       <div class="aviso" id="aviso-login" role="alert"></div>
       <div class="navegador-interno oculto" id="interno">
@@ -118,9 +117,9 @@
 <div class="teclado oculto" id="teclado" aria-label="Símbolos matemáticos"></div>
 
 <script type="module">
-import { auth, db, ref, get, set, update, push, serverTimestamp, onAuthStateChanged, entrarGoogle, salir, conGoogle, esc, conFormulas, tex, ordenar } from "./fb.js?v=20261214f";
-import { armarIntento, revisar, respuestaTex, aTex, opcionCorrecta } from "./motor.js?v=20261214f";
-import { modulo, mosaico } from "./escena.js?v=20261214f";
+import { auth, db, ref, get, set, update, push, serverTimestamp, onAuthStateChanged, entrarGoogle, salir, conGoogle, esc, conFormulas, tex, ordenar } from "./fb.js?v=20261214g";
+import { armarIntento, revisar, respuestaTex, aTex, opcionCorrecta } from "./motor.js?v=20261214g";
+import { modulo, mosaico } from "./escena.js?v=20261214g";
 mosaico(document.getElementById("mosaico"));
 
 const $ = (id) => document.getElementById(id);
