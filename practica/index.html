@@ -3,58 +3,115 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#06141a">
-<title>Práctica</title>
+<meta name="theme-color" content="#050B18">
+<title>Práctica: sistema de entrenamiento matemático</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mathjs@13.2.0/lib/browser/math.js"></script>
 <link rel="stylesheet" href="practica.css">
 </head>
 <body>
-<div class="cont">
+<div class="atmos" aria-hidden="true"><canvas id="reticula"></canvas><div class="horizonte"></div><div class="grano"></div></div>
+
+<aside class="riel" aria-hidden="true">
+  <div class="sello" id="inicio-riel">∂</div>
+  <div class="vertical">Sistema de entrenamiento matemático <b id="tm-modulo">MOD 00 / ACCESO</b></div>
+  <div class="datos">
+    <div class="estado"><i></i><span id="tm-enlace">ENLACE ACTIVO</span></div>
+    <span id="tm-reloj">T+00:00:00</span>
+  </div>
+</aside>
+
+<div class="lienzo">
   <header class="barra">
-    <div class="marca" id="inicio"><i>∂</i> Práctica</div>
-    <div class="usuario oculto" id="usuario"><img id="foto" alt=""><span id="nombre"></span><button class="btn sec chico" id="b-salir">Salir</button></div>
+    <div class="marca" id="inicio"><strong>Práctica</strong><span class="micro">Sistema de entrenamiento matemático</span></div>
+    <div class="usuario oculto" id="usuario">
+      <img id="foto" alt="">
+      <div class="quien"><span class="micro">Operador</span><span id="nombre"></span></div>
+      <button class="btn chico" id="b-salir">Salir</button>
+    </div>
   </header>
 
-  <section id="v-login" class="login oculto">
-    <div class="tarjeta">
-      <div class="ico">🧮</div>
-      <h1>Ejercicios para practicar</h1>
-      <p class="sub">Entra con tu cuenta de Google. Cada vez que practiques te tocarán números distintos.</p>
-      <button class="btn g-btn" id="b-google"><svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Entrar con Google</button>
-      <div class="aviso" id="aviso-login"></div>
+  <!-- ACCESO -->
+  <section id="v-login" class="acceso oculto">
+    <div>
+      <div class="mod-cab">
+        <div class="mod-id micro">MOD 00 <b>/ Acceso</b></div>
+        <h1 class="titular">Entrenamiento<br><em>matemático.</em></h1>
+        <p class="lead">Cada sesión genera ejercicios con valores distintos. Practica las veces que necesites: el sistema nunca repite tus números.</p>
+        <div class="accion">
+          <button class="btn pri g-btn" id="b-google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#fff" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/></svg>Entrar con Google</button>
+          <div class="aviso" id="aviso-login" role="alert"></div>
+        </div>
+        <div class="especs">
+          <div><span>VALORES</span><span>Aleatorios en cada intento</span></div>
+          <div><span>REVISIÓN</span><span>Acepta cualquier forma equivalente</span></div>
+          <div><span>INTENTOS</span><span>Ilimitados</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="lectura-grande" aria-hidden="true">
+      <svg viewBox="-210 -210 420 420">
+        <g id="anillo-lento"><circle r="200" fill="none" stroke="rgba(113,132,158,.25)"/><g id="marcas"></g></g>
+        <circle r="150" fill="none" stroke="rgba(113,132,158,.18)" stroke-dasharray="2 6"/>
+        <circle r="100" fill="none" stroke="rgba(66,223,255,.22)"/>
+        <line x1="-170" y1="0" x2="170" y2="0" stroke="rgba(113,132,158,.25)"/>
+        <line x1="0" y1="-170" x2="0" y2="170" stroke="rgba(113,132,158,.25)"/>
+        <path id="curva" fill="none" stroke="#B9E8FF" stroke-width="1.4" opacity=".85"/>
+        <line id="tangente" stroke="#42DFFF" stroke-width="1.2"/>
+        <circle id="punto" r="4" fill="#42DFFF"/>
+        <text id="pendiente" x="-160" y="184" fill="#71849E" font-family="Geist Mono, monospace" font-size="11" letter-spacing="2">f'(x) = 0.000</text>
+        <text x="-160" y="-176" fill="#71849E" font-family="Geist Mono, monospace" font-size="11" letter-spacing="2">LECTURA DE PENDIENTE</text>
+      </svg>
     </div>
   </section>
 
+  <!-- MATERIAS -->
   <section id="v-materias" class="oculto">
-    <h1>¿Qué vas a practicar?</h1>
-    <p class="sub">Elige la materia.</p>
-    <div class="rejilla" id="materias"></div>
+    <div class="mod-cab">
+      <div class="mod-id micro">MOD 01 <b>/ Selección de materia</b></div>
+      <h1 class="titular">¿Qué vas a<br><em>practicar?</em></h1>
+    </div>
+    <nav class="indice" id="materias" aria-label="Materias"></nav>
   </section>
 
+  <!-- TEMAS -->
   <section id="v-temas" class="oculto">
-    <div class="migas"><a id="m-materias">Materias</a></div>
-    <h1 id="t-materia"></h1>
-    <p class="sub">Elige un tema. Puedes repetirlo las veces que quieras.</p>
-    <div class="rejilla" id="temas"></div>
+    <div class="mod-cab">
+      <div class="migas"><a id="m-materias">Materias</a> / <span id="migas-mat"></span></div>
+      <div class="mod-id micro">MOD 02 <b>/ Selección de tema</b></div>
+      <h1 class="titular" id="t-materia"></h1>
+      <p class="lead">Elige un tema. Cada vez que lo repitas, los valores cambian.</p>
+    </div>
+    <nav class="indice" id="temas" aria-label="Temas"></nav>
   </section>
 
+  <!-- PRÁCTICA -->
   <section id="v-practica" class="oculto">
-    <div class="migas"><a id="m-materias2">Materias</a> / <a id="m-temas"></a></div>
-    <h1 id="t-tema"></h1>
-    <p class="sub" id="t-desc"></p>
-    <div class="ayuda">Escribe así: <code>3x^2 - 4x + 1</code>, <code>2/3</code>, <code>sqrt(5)</code>, <code>sin(2x)</code>, <code>e^x</code>. Debajo de cada casilla verás cómo se lee lo que escribiste.</div>
+    <div class="mod-cab" style="padding-bottom:28px">
+      <div class="migas"><a id="m-materias2">Materias</a> / <a id="m-temas"></a></div>
+      <div class="mod-id micro">MOD 03 <b id="t-codigo">/ Sesión de práctica</b></div>
+      <h1 class="titular" id="t-tema" style="font-size:clamp(2.2rem,5vw,4.2rem)"></h1>
+      <p class="lead" id="t-desc"></p>
+    </div>
+    <div class="telemetria">
+      <span class="micro">Progreso <b id="prog-num">00/00</b></span>
+      <div class="segmentos" id="prog-seg"></div>
+      <span class="micro" id="prog-estado">En curso</span>
+    </div>
+    <div class="instruccion"><span class="micro">Notación</span><span>Escribe <code>3x^2 - 4x + 1</code>, <code>2/3</code>, <code>sqrt(5)</code>, <code>sin(2x)</code> o <code>e^x</code>. Debajo de cada respuesta aparece la lectura del sistema para que confirmes que se entendió.</span></div>
     <div id="ejercicios"></div>
-    <div class="acciones" id="acc-calificar"><button class="btn pri" id="b-calificar">Revisar mis respuestas</button><span class="aviso" id="aviso-vacias"></span></div>
-    <div class="tarjeta final oculto" id="final">
-      <div class="grande" id="f-emoji"></div>
-      <h2 id="f-titulo"></h2>
-      <p class="sub" id="f-texto">Tu profe ya recibió este intento. Si quieres, vuelve a intentarlo: los números cambian.</p>
-      <div class="acciones" style="justify-content:center"><button class="btn pri" id="b-otra">Otra vez con números nuevos</button><button class="btn sec" id="b-volver">Otros temas</button></div>
+    <div class="acciones" id="acc-calificar"><button class="btn pri" id="b-calificar">Revisar mis respuestas</button><span class="aviso" id="aviso-vacias" role="status"></span></div>
+    <div class="cierre oculto" id="final">
+      <div class="mod-id micro">Transmisión <b>/ Intento registrado</b></div>
+      <h2 class="titular" id="f-titulo"></h2>
+      <div class="segmentos" id="f-seg"></div>
+      <p class="lead" id="f-texto">Tu profe ya recibió este intento. Si quieres, vuelve a intentarlo: los números cambian.</p>
+      <div class="acciones"><button class="btn pri" id="b-otra">Otra vez con números nuevos</button><button class="btn" id="b-volver">Otros temas</button></div>
+      <span id="f-emoji" class="oculto"></span>
     </div>
   </section>
 </div>
@@ -62,111 +119,176 @@
 <script type="module">
 import { auth, db, ref, get, set, push, serverTimestamp, onAuthStateChanged, entrarGoogle, salir, conGoogle, esc, conFormulas, tex, ordenar } from "./fb.js";
 import { armarIntento, revisar, respuestaTex, aTex } from "./motor.js";
+import { modulo } from "./escena.js";
 
 const $ = (id) => document.getElementById(id);
 const VISTAS = ["v-login", "v-materias", "v-temas", "v-practica"];
-const ver = (v) => { VISTAS.forEach((x) => $(x).classList.toggle("oculto", x !== v)); scrollTo(0, 0); };
-let usuario = null, materias = {}, temas = {}, mid = null, tid = null, actual = [], inicio = 0, calificado = false;
+const ver = (v) => { VISTAS.forEach((x) => $(x).classList.toggle("oculto", x !== v)); document.body.classList.toggle("en-acceso", v === "v-login"); scrollTo(0, 0); };
+const dos = (n) => String(n).padStart(2, "0");
+let usuario = null, materias = {}, todosTemas = {}, temas = {}, mid = null, tid = null, actual = [], inicio = 0, calificado = false;
+
+// ---------- Instrumento de la portada: tangente que recorre una curva (la derivada, literal) ----------
+(function instrumento() {
+  const marcas = $("marcas"); let h = "";
+  for (let d = 0; d < 360; d += 6) { const a = d * Math.PI / 180, l = d % 30 === 0 ? 12 : 5; h += `<line x1="${Math.cos(a) * 200}" y1="${Math.sin(a) * 200}" x2="${Math.cos(a) * (200 - l)}" y2="${Math.sin(a) * (200 - l)}" stroke="${d % 30 === 0 ? "rgba(66,223,255,.6)" : "rgba(113,132,158,.4)"}"/>`; }
+  marcas.innerHTML = h;
+  const f = (x) => 70 * Math.sin(x / 38) * Math.exp(-((x / 150) ** 2)) + 0.0006 * x * x;
+  const df = (x) => (f(x + .5) - f(x - .5));
+  let d = ""; for (let x = -160; x <= 160; x += 3) d += (x === -160 ? "M" : "L") + x + " " + (-f(x)).toFixed(2);
+  $("curva").setAttribute("d", d);
+  const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let t = 0;
+  function paso() {
+    if (!$("v-login").classList.contains("oculto") && !document.hidden) {
+      t += 0.006; const x = 150 * Math.sin(t), y = -f(x), m = df(x), L = 70, n = Math.hypot(1, m);
+      $("punto").setAttribute("cx", x); $("punto").setAttribute("cy", y);
+      $("tangente").setAttribute("x1", x - L / n); $("tangente").setAttribute("y1", y + L * m / n);
+      $("tangente").setAttribute("x2", x + L / n); $("tangente").setAttribute("y2", y - L * m / n);
+      $("pendiente").textContent = "f'(x) = " + (m >= 0 ? "+" : "") + m.toFixed(3);
+      $("anillo-lento").setAttribute("transform", `rotate(${t * 6})`);
+    }
+    if (!quieto) requestAnimationFrame(paso);
+  }
+  paso();
+})();
 
 $("b-google").onclick = async () => {
   $("aviso-login").textContent = "";
   try { await entrarGoogle(); } catch (e) { $("aviso-login").textContent = "No se pudo entrar: " + (e.code || e.message); }
 };
 $("b-salir").onclick = () => salir();
-$("inicio").onclick = () => usuario && mostrarMaterias();
+$("inicio").onclick = $("inicio-riel").onclick = () => usuario && mostrarMaterias();
 $("m-materias").onclick = $("m-materias2").onclick = () => mostrarMaterias();
 $("m-temas").onclick = () => mostrarTemas(mid);
 $("b-volver").onclick = () => mostrarTemas(mid);
 $("b-otra").onclick = () => practicar(tid);
 
 onAuthStateChanged(auth, async (u) => {
-  if (!conGoogle(u)) { usuario = null; $("usuario").classList.add("oculto"); ver("v-login"); return; }
+  if (!conGoogle(u)) { usuario = null; $("usuario").classList.add("oculto"); modulo("MOD 00 / ACCESO"); ver("v-login"); return; }
   usuario = u;
   $("nombre").textContent = u.displayName || u.email;
   $("foto").src = u.photoURL || ""; $("foto").classList.toggle("oculto", !u.photoURL);
   $("usuario").classList.remove("oculto");
   set(ref(db, "practica/alumnos/" + u.uid), { nombre: (u.displayName || u.email).slice(0, 80), email: u.email || "", ultimo: serverTimestamp() }).catch(() => {});
-  materias = (await get(ref(db, "practica/materias"))).val() || {};
+  const [sm, st] = await Promise.all([get(ref(db, "practica/materias")), get(ref(db, "practica/temas"))]);
+  materias = sm.val() || {}; todosTemas = st.val() || {};
   const q = new URLSearchParams(location.search);
   if (q.get("m") && materias[q.get("m")]) {
-    await cargarTemas(q.get("m"));
+    cargarTemas(q.get("m"));
     if (q.get("t") && temas[q.get("t")]) return practicar(q.get("t"));
     return mostrarTemas(q.get("m"));
   }
   mostrarMaterias();
 });
 
+const visibles = (obj) => ordenar(obj).filter(([, t]) => t.activo !== false);
+
 function mostrarMaterias() {
   const l = ordenar(materias);
-  $("materias").innerHTML = l.length ? l.map(([id, m], i) => `<div class="tarjeta opcion" data-id="${esc(id)}" style="animation-delay:${i * 60}ms"><span class="num">${i + 1}</span><h3>${esc(m.nombre)}</h3><p>Ver temas</p></div>`).join("")
-    : `<div class="vacio">Todavía no hay materias. Pregúntale a tu profe.</div>`;
-  $("materias").querySelectorAll(".opcion").forEach((d) => d.onclick = () => mostrarTemas(d.dataset.id));
+  $("materias").innerHTML = l.length ? l.map(([id, m], i) => {
+    const n = visibles(todosTemas[id]).length;
+    return `<a class="fila luz" href="?m=${encodeURIComponent(id)}" data-id="${esc(id)}" style="animation-delay:${120 + i * 90}ms">
+      <span class="n">${dos(i + 1)}</span><span class="t">${esc(m.nombre)}</span><span class="m"><b>${dos(n)}</b>${n === 1 ? "tema" : "temas"}</span><span class="f">→</span></a>`;
+  }).join("") : `<div class="vacio">Sin materias registradas todavía.</div>`;
+  $("materias").querySelectorAll(".fila").forEach((d) => d.onclick = (e) => { e.preventDefault(); mostrarTemas(d.dataset.id); });
   history.replaceState(null, "", location.pathname);
+  modulo("MOD 01 / MATERIAS");
   ver("v-materias");
 }
 
-async function cargarTemas(id) {
-  mid = id;
-  temas = (await get(ref(db, "practica/temas/" + id))).val() || {};
-}
+function cargarTemas(id) { mid = id; temas = todosTemas[id] || {}; }
 
-async function mostrarTemas(id) {
-  if (id !== mid || !Object.keys(temas).length) await cargarTemas(id);
+function mostrarTemas(id) {
+  cargarTemas(id);
   $("t-materia").textContent = materias[id]?.nombre || "";
-  const l = ordenar(temas).filter(([, t]) => t.activo !== false);
-  $("temas").innerHTML = l.length ? l.map(([tid, t], i) => `<div class="tarjeta opcion" data-id="${esc(tid)}" style="animation-delay:${i * 60}ms"><span class="num">${i + 1}</span><h3>${esc(t.nombre)}</h3><p>${esc(t.desc || "")}</p><p style="margin-top:8px"><span class="pill v">${Number(t.nEj) || 5} ejercicios</span></p></div>`).join("")
+  $("migas-mat").textContent = materias[id]?.nombre || "";
+  const l = visibles(temas);
+  $("temas").innerHTML = l.length ? l.map(([tid, t], i) => `
+    <a class="fila luz" href="?m=${encodeURIComponent(id)}&t=${encodeURIComponent(tid)}" data-id="${esc(tid)}" style="animation-delay:${120 + i * 90}ms">
+      <span class="n">T-${dos(i + 1)}</span>
+      <span class="t">${esc(t.nombre)}<span class="d">${conFormulas(t.desc || "")}</span></span>
+      <span class="m"><b>${dos(Number(t.nEj) || 5)}</b>ejercicios</span><span class="f">→</span></a>`).join("")
     : `<div class="vacio">Esta materia todavía no tiene temas.</div>`;
-  $("temas").querySelectorAll(".opcion").forEach((d) => d.onclick = () => practicar(d.dataset.id));
+  $("temas").querySelectorAll(".fila").forEach((d) => d.onclick = (e) => { e.preventDefault(); practicar(d.dataset.id); });
   history.replaceState(null, "", "?m=" + encodeURIComponent(id));
+  modulo("MOD 02 / " + (materias[id]?.nombre || "").toUpperCase());
   ver("v-temas");
 }
 
 function practicar(id) {
   tid = id;
   const t = temas[id];
+  const pos = visibles(temas).findIndex(([k]) => k === id) + 1;
   $("t-tema").textContent = t.nombre;
   $("t-desc").innerHTML = conFormulas(t.desc || "");
+  $("t-codigo").textContent = "/ Sesión de práctica T-" + dos(pos || 1);
   $("m-temas").textContent = materias[mid]?.nombre || "";
   history.replaceState(null, "", "?m=" + encodeURIComponent(mid) + "&t=" + encodeURIComponent(id));
   try { actual = armarIntento(t.plantillas, Math.max(1, Math.min(30, Number(t.nEj) || 5))); }
   catch (e) { actual = []; $("ejercicios").innerHTML = `<div class="vacio">Este tema tiene un error en sus plantillas. Avísale a tu profe.</div>`; }
   if (actual.length) {
     $("ejercicios").innerHTML = actual.map(({ ej }, i) => `
-      <div class="tarjeta ej" id="ej${i}" style="animation-delay:${i * 70}ms">
-        <div class="cab"><span class="n">${i + 1}</span><div class="enun">${conFormulas(ej.enunciado)}</div></div>
-        <div class="campos">${ej.campos.map((c, k) => `<label>${c ? tex(c) + " =" : "Respuesta:"} <input data-i="${i}" data-k="${k}" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text"></label>`).join("")}</div>
-        <div class="vista-previa" id="vp${i}"></div>
-        <div class="fb oculto" id="fb${i}"></div>
-      </div>`).join("");
+      <article class="ejercicio" id="ej${i}" style="animation-delay:${i * 90}ms">
+        <div class="idx"><strong>${dos(i + 1)}</strong><span id="st${i}">Pendiente</span></div>
+        <div>
+          <div class="enun">${conFormulas(ej.enunciado)}</div>
+          <div class="campos">${ej.campos.map((c, k) => `
+            <label class="campo-linea"><span class="rot">${c ? tex(c) + " =" : "Respuesta"}</span>
+              <span class="marco"><input data-i="${i}" data-k="${k}" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" placeholder="escribe aquí"></span></label>`).join("")}</div>
+          <div class="lectura vacia" id="vp${i}"><span class="rot">LECTURA</span><span class="val"></span></div>
+          <div class="veredicto oculto" id="fb${i}"></div>
+        </div>
+      </article>`).join("");
     $("ejercicios").querySelectorAll("input").forEach((inp) => {
-      inp.oninput = () => previa(+inp.dataset.i);
+      inp.oninput = () => { previa(+inp.dataset.i); progreso(); };
+      inp.onfocus = () => $("ej" + inp.dataset.i).classList.add("activo");
+      inp.onblur = () => $("ej" + inp.dataset.i).classList.remove("activo");
       inp.onkeydown = (e) => { if (e.key === "Enter") { const todos = [...$("ejercicios").querySelectorAll("input")]; const s = todos[todos.indexOf(inp) + 1]; s ? s.focus() : $("b-calificar").focus(); } };
     });
   }
+  $("prog-seg").innerHTML = actual.map(() => "<i></i>").join("");
   calificado = false; inicio = Date.now();
   $("acc-calificar").classList.toggle("oculto", !actual.length);
   $("b-calificar").disabled = false; $("aviso-vacias").textContent = ""; $("b-calificar").dataset.confirma = "";
   $("final").classList.add("oculto");
+  $("prog-estado").textContent = "En curso";
+  progreso();
+  modulo("MOD 03 / SESIÓN T-" + dos(pos || 1));
   ver("v-practica");
 }
 
 function entradas(i) { return [...document.querySelectorAll(`#ej${i} input`)].map((x) => x.value); }
+const contestado = (i) => entradas(i).every((v) => v.trim());
+
+function progreso() {
+  let n = 0;
+  actual.forEach((_, i) => {
+    const ok = contestado(i); if (ok) n++;
+    if (!calificado) {
+      $("ej" + i).classList.toggle("respondido", ok);
+      $("st" + i).textContent = ok ? "Respondido" : "Pendiente";
+      $("prog-seg").children[i]?.classList.toggle("lleno", ok);
+    }
+  });
+  $("prog-num").textContent = dos(n) + "/" + dos(actual.length);
+}
 
 function previa(i) {
   const partes = entradas(i).map((v, k) => {
     if (!v.trim()) return "";
     const t = aTex(v);
     const c = actual[i].ej.campos[k];
-    return t ? tex((c ? c + " = " : "") + t) : `<span style="color:var(--mal)">No se entiende lo que escribiste</span>`;
+    return t ? tex((c ? c + " = " : "") + t) : `<span style="color:var(--error);font-family:var(--mono);font-size:12px;letter-spacing:.08em">NO SE PUEDE LEER ESA EXPRESIÓN</span>`;
   }).filter(Boolean);
-  $("vp" + i).innerHTML = partes.join("&emsp;");
+  $("vp" + i).querySelector(".val").innerHTML = partes.join("&emsp;");
+  $("vp" + i).classList.toggle("vacia", !partes.length);
 }
 
 $("b-calificar").onclick = async () => {
   if (calificado) return;
   const vacias = actual.filter((_, i) => entradas(i).some((v) => !v.trim())).length;
   if (vacias && !$("b-calificar").dataset.confirma) {
-    $("aviso-vacias").textContent = `Te faltan ${vacias} por contestar. Si quieres revisar así, vuelve a tocar el botón.`;
+    $("aviso-vacias").textContent = `Faltan ${vacias} por contestar. Para revisar así, vuelve a tocar el botón.`;
     $("b-calificar").dataset.confirma = "1";
     return;
   }
@@ -177,11 +299,16 @@ $("b-calificar").onclick = async () => {
     const ent = entradas(i), ok = revisar(ej, ent);
     if (ok) aciertos++;
     const caja = $("ej" + i);
-    caja.classList.add(ok ? "bien" : "mal");
+    setTimeout(() => {
+      caja.classList.remove("respondido"); caja.classList.add(ok ? "bien" : "mal");
+      $("st" + i).textContent = ok ? "Correcto" : "Revisar";
+      const s = $("prog-seg").children[i]; s.classList.remove("lleno"); s.classList.add(ok ? "ok" : "no");
+    }, i * 140);
     caja.querySelectorAll("input").forEach((x) => x.disabled = true);
     const fb = $("fb" + i); fb.classList.remove("oculto");
     const correcta = respuestaTex(ej);
-    fb.innerHTML = ok ? "¡Correcto!" : "Incorrecto." + (mostrar ? " La respuesta era " + tex(correcta) : "");
+    fb.innerHTML = ok ? `<span class="rot">CORRECTO</span>`
+      : `<span class="rot">INCORRECTO</span>` + (mostrar ? `<span class="esperado">Valor esperado&ensp;${tex(correcta)}</span>` : "");
     return { e: ej.enunciado.slice(0, 600), r: ent.join(" ; ").slice(0, 200), c: correcta.slice(0, 300), ok };
   });
   const total = actual.length;
@@ -193,11 +320,12 @@ $("b-calificar").onclick = async () => {
     $("f-texto").textContent = "Ojo: no se pudo guardar este intento (" + (e.code || e.message) + "). Revisa tu conexión e inténtalo otra vez.";
   }
   const r = aciertos / total;
-  $("f-emoji").textContent = r === 1 ? "🏆" : r >= .6 ? "💪" : "🌱";
-  $("f-titulo").textContent = r === 1 ? "¡Todo bien!" : r >= .6 ? "¡Vas muy bien!" : "Sigue practicando";
+  $("f-titulo").innerHTML = r === 1 ? "Todo <em>correcto.</em>" : r >= .6 ? "Vas <em>muy bien.</em>" : "Sigue <em>practicando.</em>";
+  $("f-seg").innerHTML = items.map((it) => `<i class="${it.ok ? "ok" : "no"}"></i>`).join("");
+  $("prog-estado").textContent = "Revisado";
   $("acc-calificar").classList.add("oculto");
   $("final").classList.remove("oculto");
-  $("final").scrollIntoView({ behavior: "smooth", block: "center" });
+  setTimeout(() => $("final").scrollIntoView({ behavior: "smooth", block: "center" }), 300);
 };
 </script>
 </body>
