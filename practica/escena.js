@@ -210,88 +210,116 @@ export function modulo(n, etiqueta) {
   if (c) c.style.setProperty("--pos", 8 + Math.max(0, Math.min(3, Number(n) || 0)) * 28 + "%");
 }
 
-// ---------- Pantalla de acceso: el problema de los tres cuerpos en movimiento ----------
-// Órbita en ocho de Chenciner y Montgomery (2000): tres masas iguales (G = m = 1) se persiguen sobre la misma curva.
-// Se integran las ecuaciones de Newton en tiempo real con Verlet de velocidad, que conserva bien la energía.
+// ---------- Pantalla de acceso: problema de n cuerpos caótico ----------
+// n masas distintas con condiciones iniciales al azar (ligadas gravitacionalmente, momento total cero).
+// Ecuaciones de Newton integradas en tiempo real con Verlet de velocidad y un suavizado pequeño para los
+// encuentros cercanos. Si un cuerpo escapa, la escena se desvanece y empieza otra configuración.
 export function mosaico(canvas) {
   if (!canvas) return;
   const g = canvas.getContext("2d");
   const W = 520, H = 560, d = Math.min(2, devicePixelRatio || 1);
   canvas.width = W * d; canvas.height = H * d;
-  const cx0 = W / 2, cy0 = 250, R = 205;
-  const p1 = [0.97000436, -0.24308753], v3 = [-0.93240737, -0.86473146];
-  const cuerpos = [
-    { x: p1[0], y: p1[1], vx: -v3[0] / 2, vy: -v3[1] / 2, color: [66, 223, 255] },
-    { x: -p1[0], y: -p1[1], vx: -v3[0] / 2, vy: -v3[1] / 2, color: [185, 232, 255] },
-    { x: 0, y: 0, vx: v3[0], vy: v3[1], color: [42, 120, 255] },
-  ];
-  cuerpos.forEach((c) => { c.ax = 0; c.ay = 0; c.rastro = []; });
+  const cx0 = W / 2, cy0 = 245, EPS2 = 0.25 * 0.25, N = 5;
+  let R = 190;
+  const PALETA = [[66, 223, 255], [185, 232, 255], [42, 120, 255], [120, 200, 255], [234, 244, 255], [36, 87, 214]];
+  let cuerpos = [], E0 = 0, alfa = 0, saliendo = false, tVida = 0;
+
   function aceleraciones() {
     for (const c of cuerpos) { c.ax = 0; c.ay = 0; }
-    for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) {
-      const a = cuerpos[i], b = cuerpos[j], dx = b.x - a.x, dy = b.y - a.y, r2 = dx * dx + dy * dy, f = 1 / (r2 * Math.sqrt(r2));
-      a.ax += dx * f; a.ay += dy * f; b.ax -= dx * f; b.ay -= dy * f;
+    for (let i = 0; i < cuerpos.length; i++) for (let j = i + 1; j < cuerpos.length; j++) {
+      const a = cuerpos[i], b = cuerpos[j], dx = b.x - a.x, dy = b.y - a.y, r2 = dx * dx + dy * dy + EPS2, f = 1 / (r2 * Math.sqrt(r2));
+      a.ax += dx * f * b.m; a.ay += dy * f * b.m; b.ax -= dx * f * a.m; b.ay -= dy * f * a.m;
     }
   }
-  aceleraciones();
+  function energia() {
+    let K = 0, U = 0;
+    for (const c of cuerpos) K += 0.5 * c.m * (c.vx * c.vx + c.vy * c.vy);
+    for (let i = 0; i < cuerpos.length; i++) for (let j = i + 1; j < cuerpos.length; j++) {
+      const a = cuerpos[i], b = cuerpos[j]; U -= (a.m * b.m) / Math.sqrt((b.x - a.x) ** 2 + (b.y - a.y) ** 2 + EPS2);
+    }
+    return { K, U, E: K + U };
+  }
+  function nuevaConfiguracion() {
+    cuerpos = Array.from({ length: N }, (_, i) => {
+      const r = 0.3 + Math.random() * 0.6, th = Math.random() * Math.PI * 2, m = 0.6 + Math.random() * 1.2;
+      // un poco de rotación para que no colapsen todos al centro
+      const w = 0.6 + Math.random() * 0.5;
+      return { m, x: r * Math.cos(th), y: r * Math.sin(th), vx: -w * r * Math.sin(th) + (Math.random() - 0.5) * 0.3, vy: w * r * Math.cos(th) + (Math.random() - 0.5) * 0.3, color: PALETA[i % PALETA.length], rastro: [] };
+    });
+    // centro de masa en el origen y momento total cero
+    const M = cuerpos.reduce((s, c) => s + c.m, 0);
+    const X = cuerpos.reduce((s, c) => s + c.m * c.x, 0) / M, Y = cuerpos.reduce((s, c) => s + c.m * c.y, 0) / M;
+    const PX = cuerpos.reduce((s, c) => s + c.m * c.vx, 0) / M, PY = cuerpos.reduce((s, c) => s + c.m * c.vy, 0) / M;
+    for (const c of cuerpos) { c.x -= X; c.y -= Y; c.vx -= PX; c.vy -= PY; }
+    // arranque «frío» (2K ≈ 0.5|U|): queda ligado y dura más antes de expulsar un cuerpo
+    const { K, U } = energia(), k = Math.sqrt((0.25 * Math.abs(U)) / K);
+    for (const c of cuerpos) { c.vx *= k; c.vy *= k; }
+    aceleraciones();
+    E0 = energia().E; alfa = 0; saliendo = false; tVida = 0;
+  }
   function paso(h) {
     for (const c of cuerpos) { c.vx += c.ax * h / 2; c.vy += c.ay * h / 2; c.x += c.vx * h; c.y += c.vy * h; }
     aceleraciones();
     for (const c of cuerpos) { c.vx += c.ax * h / 2; c.vy += c.ay * h / 2; }
   }
-  // La curva completa (un periodo T ≈ 6.3259) se precalcula para dibujarla tenue como guía
-  const guia = [];
-  { const copia = cuerpos.map((c) => ({ ...c })); const h = 0.002;
-    for (let t = 0; t < 6.33; t += h) { paso(h); guia.push([cuerpos[2].x, cuerpos[2].y]); }
-    copia.forEach((c, i) => Object.assign(cuerpos[i], c, { rastro: [] })); aceleraciones(); }
-  const inicio = performance.now(); let previo = inicio, giro = 0;
-  const aPantalla = (x, y) => { const c = Math.cos(giro), s = Math.sin(giro); return [cx0 + (x * c - y * s) * R, cy0 + (x * s + y * c) * R]; };
+  nuevaConfiguracion();
+  // Se avanza un poco antes de mostrar, para que arranque ya en movimiento
+  for (let k = 0; k < 400; k++) paso(0.002);
 
+  const inicio = performance.now(); let previo = inicio;
   function cuadro(t) {
     const dt = Math.min(0.05, (t - previo) / 1000); previo = t;
-    giro += dt * 0.05;                                       // el plano gira muy despacio
-    // ~0.6 unidades de tiempo por segundo: una vuelta completa cada ~10 s
-    const n = Math.max(1, Math.round((dt * 0.6) / 0.001));
-    for (let k = 0; k < n; k++) paso((dt * 0.6) / n);
-    for (const c of cuerpos) { c.rastro.push([c.x, c.y]); if (c.rastro.length > 150) c.rastro.shift(); }
+    const avance = dt * 0.32, n = Math.max(1, Math.ceil(avance / 0.0015));
+    for (let k = 0; k < n; k++) paso(avance / n);
+    tVida += dt;
+    // Centro de masa (ya está en el origen, pero se corrige el error numérico) y escape
+    const M = cuerpos.reduce((s, c) => s + c.m, 0);
+    const X = cuerpos.reduce((s, c) => s + c.m * c.x, 0) / M, Y = cuerpos.reduce((s, c) => s + c.m * c.y, 0) / M;
+    const radios = cuerpos.map((c) => Math.hypot(c.x - X, c.y - Y)), lejos = Math.max(...radios) > 3;
+    // Zoom automático: la vista sigue el tamaño del sistema (radio cuadrático medio) para llenar el espacio
+    // el zoom considera también las estelas, para que nada se salga del marco
+    let alcance = Math.max(...radios);
+    for (const c of cuerpos) for (let i = 0; i < c.rastro.length; i += 8) alcance = Math.max(alcance, Math.hypot(c.rastro[i][0], c.rastro[i][1]));
+    R += (Math.min(300, 205 / Math.max(0.6, alcance)) - R) * Math.min(1, dt * 1.2);
+    if ((lejos || tVida > 70) && !saliendo) saliendo = true;
+    alfa = saliendo ? Math.max(0, alfa - dt * 0.9) : Math.min(1, alfa + dt * 0.8);
+    if (saliendo && alfa === 0) { nuevaConfiguracion(); for (let k = 0; k < 400; k++) paso(0.002); }
+    for (const c of cuerpos) { c.rastro.push([c.x - X, c.y - Y]); if (c.rastro.length > 320) c.rastro.shift(); }
 
     g.setTransform(d, 0, 0, d, 0, 0);
     g.clearRect(0, 0, W, H);
-    // Guía: la órbita completa en ocho
-    g.beginPath(); guia.forEach(([x, y], i) => { const [X, Y] = aPantalla(x, y); i ? g.lineTo(X, Y) : g.moveTo(X, Y); });
-    g.closePath(); g.strokeStyle = "rgba(185,232,255,0.14)"; g.lineWidth = 1; g.setLineDash([3, 6]); g.stroke(); g.setLineDash([]);
-    // Estelas que se desvanecen
+    g.globalAlpha = alfa;
     g.globalCompositeOperation = "lighter";
     for (const c of cuerpos) {
       const r = c.rastro, [cr, cg, cb] = c.color;
       for (let i = 1; i < r.length; i++) {
-        const a = i / r.length, [X0, Y0] = aPantalla(...r[i - 1]), [X1, Y1] = aPantalla(...r[i]);
-        g.strokeStyle = `rgba(${cr},${cg},${cb},${a * 0.85})`; g.lineWidth = 0.6 + a * 2.6;
-        g.beginPath(); g.moveTo(X0, Y0); g.lineTo(X1, Y1); g.stroke();
+        const a = i / r.length;
+        g.strokeStyle = `rgba(${cr},${cg},${cb},${a * 0.8})`; g.lineWidth = 0.5 + a * 2.2;
+        g.beginPath(); g.moveTo(cx0 + r[i - 1][0] * R, cy0 + r[i - 1][1] * R); g.lineTo(cx0 + r[i][0] * R, cy0 + r[i][1] * R); g.stroke();
       }
     }
-    // Cuerpos con resplandor
     for (const c of cuerpos) {
-      const [X, Y] = aPantalla(c.x, c.y), [cr, cg, cb] = c.color;
-      const luz = g.createRadialGradient(X, Y, 0, X, Y, 34);
-      luz.addColorStop(0, `rgba(${cr},${cg},${cb},0.55)`); luz.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
-      g.fillStyle = luz; g.fillRect(X - 34, Y - 34, 68, 68);
-      g.beginPath(); g.arc(X, Y, 6, 0, Math.PI * 2); g.fillStyle = "#EAF4FF"; g.fill();
+      const Xp = cx0 + (c.x - X) * R, Yp = cy0 + (c.y - Y) * R, [cr, cg, cb] = c.color, rad = 3 + c.m * 2.6;
+      const luz = g.createRadialGradient(Xp, Yp, 0, Xp, Yp, rad * 5);
+      luz.addColorStop(0, `rgba(${cr},${cg},${cb},0.5)`); luz.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+      g.fillStyle = luz; g.fillRect(Xp - rad * 5, Yp - rad * 5, rad * 10, rad * 10);
+      g.beginPath(); g.arc(Xp, Yp, rad, 0, Math.PI * 2); g.fillStyle = "#EAF4FF"; g.fill();
     }
-    g.globalCompositeOperation = "source-over";
-    // Ecuación de movimiento
+    g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+    // Ecuación y datos del sistema (su franja queda libre)
+    g.clearRect(0, H - 66, W, 66);
     g.font = "16px KaTeX_Main, 'Times New Roman', serif"; g.textAlign = "center";
     g.shadowColor = "rgba(5,11,24,0.9)"; g.shadowBlur = 8;
     g.fillStyle = "#EAF4FF";
-    g.fillText("r\u0308\u1d62 = \u03a3 G m (r\u2c7c \u2212 r\u1d62) / |r\u2c7c \u2212 r\u1d62|\u00b3", W / 2, H - 40);
+    g.fillText("m\u1d62 r\u0308\u1d62 = \u03a3 G m\u1d62 m\u2c7c (r\u2c7c \u2212 r\u1d62) / |r\u2c7c \u2212 r\u1d62|\u00b3", W / 2, H - 40);
     g.fillStyle = "#B9E8FF"; g.font = "14px KaTeX_Main, 'Times New Roman', serif";
-    g.fillText("Tres cuerpos, órbita en ocho", W / 2, H - 16);
+    g.fillText("n = " + N + " cuerpos,  E = " + energia().E.toFixed(3).replace("-", "\u2212") + "  (sistema caótico)", W / 2, H - 16);
     g.textAlign = "start"; g.shadowBlur = 0;
     if (reducido) return;
     if (document.body.classList.contains("en-acceso") && !document.hidden) requestAnimationFrame(cuadro);
-    else { previo = performance.now() + 600; setTimeout(() => requestAnimationFrame(cuadro), 600); }
+    else { setTimeout(() => { previo = performance.now(); requestAnimationFrame(cuadro); }, 600); }
   }
-  if (reducido) { for (let n = 0; n < 150; n++) cuadro(inicio + n * 33); return; }
+  if (reducido) { alfa = 1; for (let n = 0; n < 200; n++) cuadro(inicio + n * 33); return; }
   requestAnimationFrame(cuadro);
 }
 
