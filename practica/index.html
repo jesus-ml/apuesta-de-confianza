@@ -7,7 +7,7 @@
 <title>Épsilon</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=Martian+Mono:wght@300;400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Schibsted+Grotesk:wght@400;500;600;700&family=Martian+Mono:wght@300;400&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mathjs@13.2.0/lib/browser/math.js"></script>
@@ -36,17 +36,21 @@
   </header>
 
   <!-- ACCESO -->
-  <section id="v-login" class="entrada oculto">
-    <div class="entrada-caja">
-      <h1>Iniciar sesión</h1>
-      <p>Entra con tu cuenta de Google para ver tus temas y ejercicios.</p>
-      <button class="btn pri g-btn" id="b-google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#fff" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/></svg>Entrar con Google</button>
+  <section id="v-login" class="portada oculto">
+    <div class="portada-texto">
+      <h1 class="nombre-grande">ÉPSILON<span>ε</span></h1>
+      <div class="pildoras">
+        <button class="pildora pri" id="b-google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/></svg>Entrar con Google</button>
+        <a class="pildora" href="profe.html"><span class="ico">Σ</span>Soy profesor</a>
+      </div>
       <div class="aviso" id="aviso-login" role="alert"></div>
       <div class="navegador-interno oculto" id="interno">
         <p><strong>Abre esta página en Chrome o Safari.</strong> Google no permite iniciar sesión dentro de WhatsApp, Instagram, Facebook o TikTok.</p>
-        <div class="acciones" style="margin-top:14px"><a class="btn pri" id="b-chrome" href="#">Abrir en Chrome</a><button class="btn" id="b-copiar-enlace" type="button">Copiar enlace</button></div>
+        <div class="pildoras" style="margin-top:14px"><a class="pildora pri" id="b-chrome" href="#">Abrir en Chrome</a><button class="pildora" id="b-copiar-enlace" type="button">Copiar enlace</button></div>
       </div>
     </div>
+    <div class="portada-mosaico" aria-hidden="true"><canvas id="mosaico"></canvas></div>
+    <div class="fichas" id="fichas"></div>
   </section>
 
   <!-- REGISTRO DEL NOMBRE -->
@@ -116,9 +120,10 @@
 <div class="teclado oculto" id="teclado" aria-label="Símbolos matemáticos"></div>
 
 <script type="module">
-import { auth, db, ref, get, set, update, push, serverTimestamp, onAuthStateChanged, entrarGoogle, salir, conGoogle, esc, conFormulas, tex, ordenar } from "./fb.js";
+import { auth, db, ref, get, set, update, push, serverTimestamp, onAuthStateChanged, signInAnonymously, entrarGoogle, salir, conGoogle, esc, conFormulas, tex, ordenar } from "./fb.js";
 import { armarIntento, revisar, respuestaTex, aTex, opcionCorrecta } from "./motor.js";
-import { modulo } from "./escena.js";
+import { modulo, mosaico } from "./escena.js";
+mosaico(document.getElementById("mosaico"));
 
 const $ = (id) => document.getElementById(id);
 // ---------- Notación: lo que se teclea y cómo se lee ----------
@@ -184,7 +189,13 @@ $("b-volver").onclick = () => mostrarTemas(mid);
 $("b-otra").onclick = () => practicar(tid);
 
 onAuthStateChanged(auth, async (u) => {
-  if (!conGoogle(u)) { usuario = null; $("usuario").classList.add("oculto"); modulo(0, "00"); ver("v-login"); return; }
+  if (!conGoogle(u)) {
+    usuario = null; $("usuario").classList.add("oculto"); modulo(0, "00"); ver("v-login");
+    // Sesión anónima solo para leer las materias que se muestran en las fichas de abajo.
+    if (!u) signInAnonymously(auth).catch(() => {});
+    else fichas();
+    return;
+  }
   usuario = u;
   $("foto").src = u.photoURL || ""; $("foto").classList.toggle("oculto", !u.photoURL);
   $("usuario").classList.remove("oculto");
@@ -203,6 +214,22 @@ onAuthStateChanged(auth, async (u) => {
   if (!perfil.confirmado) return pedirNombre();
   entrar();
 });
+
+// Fichas de la portada: materias reales y cuántos temas visibles tiene cada una.
+let fichasListas = false;
+async function fichas() {
+  if (fichasListas) return;
+  try {
+    const [sm, st] = await Promise.all([get(ref(db, "practica/materias")), get(ref(db, "practica/temas"))]);
+    const ms = sm.val() || {}, ts = st.val() || {};
+    const SIMBOLO = (n) => /c[aá]lculo/i.test(n) ? "\\partial" : /[aá]lgebra/i.test(n) ? "\\vec{v}" : /estad/i.test(n) ? "\\sigma" : "\\Sigma";
+    $("fichas").innerHTML = ordenar(ms).map(([id, m], k) => {
+      const n = ordenar(ts[id]).filter(([, t]) => t.activo !== false).length;
+      return `<div class="ficha" style="animation-delay:${300 + k * 120}ms"><span class="ficha-ico">${tex(SIMBOLO(m.nombre))}</span><span><strong>${esc(m.nombre)}</strong><small>${n} ${n === 1 ? "tema" : "temas"}</small></span></div>`;
+    }).join("");
+    fichasListas = true;
+  } catch {}
+}
 
 // La primera vez (o al tocar su nombre arriba) el alumno escribe su nombre completo y su grupo.
 function pedirNombre() {

@@ -1,13 +1,13 @@
 // Firebase y utilidades compartidas entre la página del alumno y el panel del profe.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signInAnonymously, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getDatabase, ref, get, set, update, push, onValue, remove, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { firebaseConfig } from "../config.js";
 
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getDatabase(app);
-export { ref, get, set, update, push, onValue, remove, serverTimestamp, onAuthStateChanged };
+export { ref, get, set, update, push, onValue, remove, serverTimestamp, onAuthStateChanged, signInAnonymously };
 
 // Correos que pueden ver calificaciones y editar temas.
 // Si cambias esta lista, cambia también la regla «practica» en database.rules.json.
