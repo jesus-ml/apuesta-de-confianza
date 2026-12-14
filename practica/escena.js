@@ -210,86 +210,88 @@ export function modulo(n, etiqueta) {
   if (c) c.style.setProperty("--pos", 8 + Math.max(0, Math.min(3, Number(n) || 0)) * 28 + "%");
 }
 
-// ---------- Pantalla de acceso: un sistema dinámico con órbitas en forma de flor ----------
-// Flujo hamiltoniano de H(r, θ) = r / (1 + b·cos kθ): x' = ∂H/∂y, y' = −∂H/∂x.
-// Cada curva de nivel H = c es exactamente la flor r = c(1 + b·cos kθ); las partículas la recorren y dejan estela.
+// ---------- Pantalla de acceso: el problema de los tres cuerpos en movimiento ----------
+// Órbita en ocho de Chenciner y Montgomery (2000): tres masas iguales (G = m = 1) se persiguen sobre la misma curva.
+// Se integran las ecuaciones de Newton en tiempo real con Verlet de velocidad, que conserva bien la energía.
 export function mosaico(canvas) {
   if (!canvas) return;
   const g = canvas.getContext("2d");
   const W = 520, H = 560, d = Math.min(2, devicePixelRatio || 1);
   canvas.width = W * d; canvas.height = H * d;
-  const k = 6, cx0 = W / 2, cy0 = 262, R = 215;
-  let a = 0.55;
-  const ham = (x, y) => Math.hypot(x, y) / (1 + a * Math.cos(k * Math.atan2(y, x)));
-  const e = 1e-4;
-  function vel(x, y) {
-    const hx = (ham(x + e, y) - ham(x - e, y)) / (2 * e), hy = (ham(x, y + e) - ham(x, y - e)) / (2 * e);
-    return [hy, -hx];
-  }
-  // Punto sobre la curva de nivel c en el ángulo θ
-  const sobre = (c, th) => { const r = c * (1 + a * Math.cos(k * th)); return [r * Math.cos(th), r * Math.sin(th)]; };
-  const N = innerWidth < 760 ? 420 : 900;
-  const nueva = () => { const c = 0.12 + Math.random() ** 0.8 * 0.46, th = Math.random() * Math.PI * 2; const [x, y] = sobre(c, th); return { x, y, c, vida: 200 + Math.random() * 400 }; };
-  const ps = Array.from({ length: N }, nueva);
-  const color = (c) => { const t = Math.min(1, c / 0.6); return [Math.round(234 - 168 * t), Math.round(244 - 21 * t), 255]; };
-  const inicio = performance.now();
-  let previo = inicio;
-
-  function niveles() {
-    // Curvas de nivel tenues como estructura de fondo
-    g.lineWidth = 1;
-    for (let n = 1; n <= 6; n++) {
-      const c = n * 0.1;
-      g.beginPath();
-      for (let s = 0; s <= 360; s++) { const [x, y] = sobre(c, (s * Math.PI) / 180); const X = cx0 + x * R, Y = cy0 + y * R; s ? g.lineTo(X, Y) : g.moveTo(X, Y); }
-      g.strokeStyle = `rgba(66,223,255,${0.05 + n * 0.012})`; g.stroke();
+  const cx0 = W / 2, cy0 = 250, R = 205;
+  const p1 = [0.97000436, -0.24308753], v3 = [-0.93240737, -0.86473146];
+  const cuerpos = [
+    { x: p1[0], y: p1[1], vx: -v3[0] / 2, vy: -v3[1] / 2, color: [66, 223, 255] },
+    { x: -p1[0], y: -p1[1], vx: -v3[0] / 2, vy: -v3[1] / 2, color: [185, 232, 255] },
+    { x: 0, y: 0, vx: v3[0], vy: v3[1], color: [42, 120, 255] },
+  ];
+  cuerpos.forEach((c) => { c.ax = 0; c.ay = 0; c.rastro = []; });
+  function aceleraciones() {
+    for (const c of cuerpos) { c.ax = 0; c.ay = 0; }
+    for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) {
+      const a = cuerpos[i], b = cuerpos[j], dx = b.x - a.x, dy = b.y - a.y, r2 = dx * dx + dy * dy, f = 1 / (r2 * Math.sqrt(r2));
+      a.ax += dx * f; a.ay += dy * f; b.ax -= dx * f; b.ay -= dy * f;
     }
   }
+  aceleraciones();
+  function paso(h) {
+    for (const c of cuerpos) { c.vx += c.ax * h / 2; c.vy += c.ay * h / 2; c.x += c.vx * h; c.y += c.vy * h; }
+    aceleraciones();
+    for (const c of cuerpos) { c.vx += c.ax * h / 2; c.vy += c.ay * h / 2; }
+  }
+  // La curva completa (un periodo T ≈ 6.3259) se precalcula para dibujarla tenue como guía
+  const guia = [];
+  { const copia = cuerpos.map((c) => ({ ...c })); const h = 0.002;
+    for (let t = 0; t < 6.33; t += h) { paso(h); guia.push([cuerpos[2].x, cuerpos[2].y]); }
+    copia.forEach((c, i) => Object.assign(cuerpos[i], c, { rastro: [] })); aceleraciones(); }
+  const inicio = performance.now(); let previo = inicio, giro = 0;
+  const aPantalla = (x, y) => { const c = Math.cos(giro), s = Math.sin(giro); return [cx0 + (x * c - y * s) * R, cy0 + (x * s + y * c) * R]; };
 
   function cuadro(t) {
-    const s = (t - inicio) / 1000, dt = Math.min(0.05, (t - previo) / 1000); previo = t;
-    a = 0.55 + 0.15 * Math.sin(s * 0.35);                  // los pétalos se abren y se cierran
+    const dt = Math.min(0.05, (t - previo) / 1000); previo = t;
+    giro += dt * 0.05;                                       // el plano gira muy despacio
+    // ~0.6 unidades de tiempo por segundo: una vuelta completa cada ~10 s
+    const n = Math.max(1, Math.round((dt * 0.6) / 0.001));
+    for (let k = 0; k < n; k++) paso((dt * 0.6) / n);
+    for (const c of cuerpos) { c.rastro.push([c.x, c.y]); if (c.rastro.length > 150) c.rastro.shift(); }
+
     g.setTransform(d, 0, 0, d, 0, 0);
-    // Estela: se desvanece lo anterior hacia transparente
-    g.globalCompositeOperation = "destination-out";
-    g.fillStyle = "rgba(0,0,0,0.085)"; g.fillRect(0, 0, W, H);
-    g.globalCompositeOperation = "source-over";
-    if (Math.floor(s * 10) % 3 === 0) niveles();
-    // Resplandor del centro
-    const luz = g.createRadialGradient(cx0, cy0, 0, cx0, cy0, 120);
-    luz.addColorStop(0, "rgba(66,223,255,0.05)"); luz.addColorStop(1, "rgba(66,223,255,0)");
-    g.fillStyle = luz; g.fillRect(cx0 - 120, cy0 - 120, 240, 240);
+    g.clearRect(0, 0, W, H);
+    // Guía: la órbita completa en ocho
+    g.beginPath(); guia.forEach(([x, y], i) => { const [X, Y] = aPantalla(x, y); i ? g.lineTo(X, Y) : g.moveTo(X, Y); });
+    g.closePath(); g.strokeStyle = "rgba(185,232,255,0.14)"; g.lineWidth = 1; g.setLineDash([3, 6]); g.stroke(); g.setLineDash([]);
+    // Estelas que se desvanecen
     g.globalCompositeOperation = "lighter";
-    const paso = dt * 0.32;
-    for (const p of ps) {
-      // Runge-Kutta de orden 2
-      const [u1, v1] = vel(p.x, p.y);
-      const [u2, v2] = vel(p.x + u1 * paso / 2, p.y + v1 * paso / 2);
-      let nx = p.x + u2 * paso, ny = p.y + v2 * paso;
-      // Se proyecta de vuelta a su curva de nivel: H se conserva exactamente y la flor no se deforma.
-      { const th = Math.atan2(ny, nx), r = p.c * (1 + a * Math.cos(k * th)); nx = r * Math.cos(th); ny = r * Math.sin(th); }
-      const [r, gg, b] = color(p.c);
-      g.strokeStyle = `rgba(${r},${gg},${b},0.55)`; g.lineWidth = 1.1;
-      g.beginPath(); g.moveTo(cx0 + p.x * R, cy0 + p.y * R); g.lineTo(cx0 + nx * R, cy0 + ny * R); g.stroke();
-      p.x = nx; p.y = ny;
-      if (--p.vida < 0 || p.x * p.x + p.y * p.y > 1.6) Object.assign(p, nueva());
+    for (const c of cuerpos) {
+      const r = c.rastro, [cr, cg, cb] = c.color;
+      for (let i = 1; i < r.length; i++) {
+        const a = i / r.length, [X0, Y0] = aPantalla(...r[i - 1]), [X1, Y1] = aPantalla(...r[i]);
+        g.strokeStyle = `rgba(${cr},${cg},${cb},${a * 0.85})`; g.lineWidth = 0.6 + a * 2.6;
+        g.beginPath(); g.moveTo(X0, Y0); g.lineTo(X1, Y1); g.stroke();
+      }
+    }
+    // Cuerpos con resplandor
+    for (const c of cuerpos) {
+      const [X, Y] = aPantalla(c.x, c.y), [cr, cg, cb] = c.color;
+      const luz = g.createRadialGradient(X, Y, 0, X, Y, 34);
+      luz.addColorStop(0, `rgba(${cr},${cg},${cb},0.55)`); luz.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+      g.fillStyle = luz; g.fillRect(X - 34, Y - 34, 68, 68);
+      g.beginPath(); g.arc(X, Y, 6, 0, Math.PI * 2); g.fillStyle = "#EAF4FF"; g.fill();
     }
     g.globalCompositeOperation = "source-over";
-    // Ecuaciones del sistema (su franja se limpia cada cuadro para que no se embarre con la estela)
-    g.clearRect(0, H - 70, W, 70);
+    // Ecuación de movimiento
     g.font = "16px KaTeX_Main, 'Times New Roman', serif"; g.textAlign = "center";
     g.shadowColor = "rgba(5,11,24,0.9)"; g.shadowBlur = 8;
     g.fillStyle = "#EAF4FF";
-    g.fillText("H(r, \u03b8) = r / (1 + " + a.toFixed(2) + " cos 6\u03b8)", W / 2, H - 41);
-    g.fillStyle = "#B9E8FF";
-    g.fillText("\u1e8b = \u2202H/\u2202y,   \u1e8f = \u2212\u2202H/\u2202x", W / 2, H - 18);
+    g.fillText("r\u0308\u1d62 = \u03a3 G m (r\u2c7c \u2212 r\u1d62) / |r\u2c7c \u2212 r\u1d62|\u00b3", W / 2, H - 40);
+    g.fillStyle = "#B9E8FF"; g.font = "14px KaTeX_Main, 'Times New Roman', serif";
+    g.fillText("Tres cuerpos, órbita en ocho", W / 2, H - 16);
     g.textAlign = "start"; g.shadowBlur = 0;
     if (reducido) return;
     if (document.body.classList.contains("en-acceso") && !document.hidden) requestAnimationFrame(cuadro);
-    else setTimeout(() => requestAnimationFrame(cuadro), 600);
+    else { previo = performance.now() + 600; setTimeout(() => requestAnimationFrame(cuadro), 600); }
   }
-  // Con movimiento reducido, se dibuja la flor completa una vez (sin animación)
-  if (reducido) { for (let n = 0; n < 220; n++) cuadro(inicio + n * 33); return; }
+  if (reducido) { for (let n = 0; n < 150; n++) cuadro(inicio + n * 33); return; }
   requestAnimationFrame(cuadro);
 }
 
