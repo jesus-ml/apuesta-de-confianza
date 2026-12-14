@@ -463,3 +463,14 @@ a.btn { text-decoration: none; }
   .historial summary { grid-template-columns: 1fr auto; gap: 6px 12px; }
 }
 @media (max-width: 760px) { .tarjeta td[data-l]::before { font-family: var(--sans); } }
+
+/* Pantalla de acceso: funcional, sin portada */
+.entrada { min-height: calc(100vh - 120px); display: grid; place-items: center; padding: 40px 0; }
+.entrada-caja { width: min(100%, 400px); animation: aparecer .8s var(--ease) both; }
+.entrada-caja h1 { font-size: 26px; font-weight: 600; letter-spacing: -.02em; margin: 0 0 8px; }
+.entrada-caja p { margin: 0 0 26px; color: var(--gris); font-size: 15.5px; }
+.entrada-caja .g-btn { width: 100%; justify-content: center; padding: 14px 20px; }
+.entrada-caja .g-btn::after { content: none; }
+.entrada-caja .aviso { margin-top: 12px; font-family: var(--sans); font-size: 14px; }
+.entrada-caja .navegador-interno { margin-top: 22px; }
+.entrada-caja .navegador-interno p { margin: 0; color: var(--hielo); font-size: 14.5px; }

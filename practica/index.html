@@ -36,40 +36,16 @@
   </header>
 
   <!-- ACCESO -->
-  <section id="v-login" class="acceso oculto">
-    <div>
-      <div class="mod-cab">
-        <div class="mod-id"><span class="paso"><i>n</i> = 0</span>Acceso</div>
-        <h1 class="titular">Entrenamiento<br><em>matemático.</em></h1>
-        <p class="lead">Los números cambian en cada intento, así que puedes repetir un tema las veces que quieras.</p>
-        <div class="accion">
-          <button class="btn pri g-btn" id="b-google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#fff" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/></svg>Entrar con Google</button>
-          <div class="aviso" id="aviso-login" role="alert"></div>
-        </div>
-        <div class="navegador-interno oculto" id="interno">
-          <p><strong>Abre esta página en Chrome o Safari.</strong> Google no permite iniciar sesión dentro de WhatsApp, Instagram, Facebook o TikTok.</p>
-          <div class="acciones" style="margin-top:14px"><a class="btn pri" id="b-chrome" href="#">Abrir en Chrome</a><button class="btn" id="b-copiar-enlace" type="button">Copiar enlace</button></div>
-        </div>
-        <div class="especs">
-          <div><span>Valores</span><span>Aleatorios en cada intento</span></div>
-          <div><span>Revisión</span><span>Acepta cualquier forma equivalente</span></div>
-          <div><span>Intentos</span><span>Ilimitados</span></div>
-        </div>
+  <section id="v-login" class="entrada oculto">
+    <div class="entrada-caja">
+      <h1>Iniciar sesión</h1>
+      <p>Entra con tu cuenta de Google para ver tus temas y ejercicios.</p>
+      <button class="btn pri g-btn" id="b-google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#fff" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/></svg>Entrar con Google</button>
+      <div class="aviso" id="aviso-login" role="alert"></div>
+      <div class="navegador-interno oculto" id="interno">
+        <p><strong>Abre esta página en Chrome o Safari.</strong> Google no permite iniciar sesión dentro de WhatsApp, Instagram, Facebook o TikTok.</p>
+        <div class="acciones" style="margin-top:14px"><a class="btn pri" id="b-chrome" href="#">Abrir en Chrome</a><button class="btn" id="b-copiar-enlace" type="button">Copiar enlace</button></div>
       </div>
-    </div>
-    <div class="lectura-grande" aria-hidden="true">
-      <svg viewBox="-210 -210 420 420">
-        <g id="anillo-lento"><circle r="200" fill="none" stroke="rgba(113,132,158,.25)"/><g id="marcas"></g></g>
-        <circle r="150" fill="none" stroke="rgba(113,132,158,.18)" stroke-dasharray="2 6"/>
-        <circle r="100" fill="none" stroke="rgba(66,223,255,.22)"/>
-        <line x1="-170" y1="0" x2="170" y2="0" stroke="rgba(113,132,158,.25)"/>
-        <line x1="0" y1="-170" x2="0" y2="170" stroke="rgba(113,132,158,.25)"/>
-        <path id="curva" fill="none" stroke="#B9E8FF" stroke-width="1.4" opacity=".85"/>
-        <line id="tangente" stroke="#42DFFF" stroke-width="1.2"/>
-        <circle id="punto" r="4" fill="#42DFFF"/>
-        <text id="pendiente" x="-160" y="184" fill="#71849E" font-family="Martian Mono, monospace" font-size="11">f'(x) = 0.000</text>
-        <text x="-160" y="-176" fill="#71849E" font-family="Schibsted Grotesk, sans-serif" font-size="13">pendiente de la tangente</text>
-      </svg>
     </div>
   </section>
 
@@ -195,31 +171,6 @@ const VISTAS = ["v-login", "v-registro", "v-materias", "v-temas", "v-practica"];
 const ver = (v) => { VISTAS.forEach((x) => $(x).classList.toggle("oculto", x !== v)); document.body.classList.toggle("en-acceso", v === "v-login"); scrollTo(0, 0); };
 const dos = (n) => String(n).padStart(2, "0");
 let perfil = {}, usuario = null, materias = {}, todosTemas = {}, temas = {}, mid = null, tid = null, actual = [], inicio = 0, calificado = false;
-
-// ---------- Instrumento de la portada: tangente que recorre una curva (la derivada, literal) ----------
-(function instrumento() {
-  const marcas = $("marcas"); let h = "";
-  for (let d = 0; d < 360; d += 6) { const a = d * Math.PI / 180, l = d % 30 === 0 ? 12 : 5; h += `<line x1="${Math.cos(a) * 200}" y1="${Math.sin(a) * 200}" x2="${Math.cos(a) * (200 - l)}" y2="${Math.sin(a) * (200 - l)}" stroke="${d % 30 === 0 ? "rgba(66,223,255,.6)" : "rgba(113,132,158,.4)"}"/>`; }
-  marcas.innerHTML = h;
-  const f = (x) => 70 * Math.sin(x / 38) * Math.exp(-((x / 150) ** 2)) + 0.0006 * x * x;
-  const df = (x) => (f(x + .5) - f(x - .5));
-  let d = ""; for (let x = -160; x <= 160; x += 3) d += (x === -160 ? "M" : "L") + x + " " + (-f(x)).toFixed(2);
-  $("curva").setAttribute("d", d);
-  const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let t = 0;
-  function paso() {
-    if (!$("v-login").classList.contains("oculto") && !document.hidden) {
-      t += 0.006; const x = 150 * Math.sin(t), y = -f(x), m = df(x), L = 70, n = Math.hypot(1, m);
-      $("punto").setAttribute("cx", x); $("punto").setAttribute("cy", y);
-      $("tangente").setAttribute("x1", x - L / n); $("tangente").setAttribute("y1", y + L * m / n);
-      $("tangente").setAttribute("x2", x + L / n); $("tangente").setAttribute("y2", y - L * m / n);
-      $("pendiente").textContent = "f'(x) = " + (m >= 0 ? "+" : "") + m.toFixed(3);
-      $("anillo-lento").setAttribute("transform", `rotate(${t * 6})`);
-    }
-    if (!quieto) requestAnimationFrame(paso);
-  }
-  paso();
-})();
 
 $("b-google").onclick = async () => {
   $("aviso-login").textContent = "";
