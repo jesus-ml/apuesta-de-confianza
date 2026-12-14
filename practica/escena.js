@@ -43,7 +43,59 @@ if (cv) {
       const px = x + i, py = y - v * r * 0.42;
       i === -r ? g.moveTo(px, py) : g.lineTo(px, py);
     }
-    g.strokeStyle = "rgba(185,232,255,0.13)"; g.lineWidth = 1.2; g.stroke();
+    g.strokeStyle = "rgba(185,232,255,0.22)"; g.lineWidth = 1.3; g.stroke();
+    // Segunda curva (abajo a la izquierda) para la secante que tiende a la tangente
+    if (W > 900) {
+      g.beginPath();
+      for (let u = 0; u <= 1.0001; u += 0.005) { const p = curva2(u); u === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y); }
+      g.strokeStyle = "rgba(185,232,255,0.2)"; g.lineWidth = 1.3; g.stroke();
+    }
+  }
+
+  const x0Centro = () => centro().x;
+  // y = sen(x)/x sobre el retículo; la tangente lo recorre
+  const sinc = (t) => (Math.abs(t) < 1e-6 ? 1 : Math.sin(t) / t);
+  function puntoSinc(i) { const { x, y, r } = centro(); return { x: x + i, y: y - sinc((i / r) * 14) * r * 0.42 }; }
+  // Curva de la esquina inferior izquierda
+  function curva2(u) { return { x: W * 0.05 + u * W * 0.36, y: H * 0.80 - (Math.sin(u * 5.2) * 0.55 + u * 0.6) * H * 0.11 }; }
+
+  function etiqueta(texto, px, py, alfa) {
+    cx.font = "13px KaTeX_Main, 'Times New Roman', serif";
+    cx.fillStyle = "rgba(185,232,255," + alfa + ")";
+    cx.fillText(texto, px, py);
+  }
+
+  function recta(p, m, largo, color) {
+    const n = Math.hypot(1, m), dx = largo / n, dy = (largo * m) / n;
+    cx.beginPath(); cx.moveTo(p.x - dx, p.y - dy); cx.lineTo(p.x + dx, p.y + dy);
+    cx.strokeStyle = color; cx.lineWidth = 1.2; cx.stroke();
+  }
+
+  function tangente(t) {
+    const { r } = centro();
+    const i = Math.sin(t * 0.00016) * Math.min(r * 0.85, (W - x0Centro()) - 150);
+    const p = puntoSinc(i), q = puntoSinc(i + 0.5);
+    const p0 = { x: p.x + ox, y: p.y + oy };
+    const m = (q.y - p.y) / 0.5;                       // pendiente en pantalla
+    recta(p0, m, 130, "rgba(66,223,255,0.7)");
+    cx.beginPath(); cx.arc(p0.x, p0.y, 3.5, 0, Math.PI * 2); cx.fillStyle = "rgba(66,223,255,0.9)"; cx.fill();
+    const fp = -m * (r * 0.42 > 0 ? 1 / (r * 0.42) : 0) * (r / 14);   // pendiente en unidades de la función
+    const txt = "f\u2032(x) = " + (fp >= 0 ? "+" : "\u2212") + Math.abs(fp).toFixed(3);
+    etiqueta(txt, p0.x + 120 > W ? p0.x - 125 : p0.x + 14, p0.y - 16, 0.8);
+  }
+
+  function secante(t) {
+    if (W <= 900) return;
+    const ciclo = (t % 9000) / 9000;                   // h va de 0.5 a casi 0 y vuelve a empezar
+    const h = 0.5 * Math.pow(1 - ciclo, 2.2) + 0.002;
+    const u0 = 0.32 + 0.18 * Math.sin(t * 0.00005);
+    const a = curva2(u0), b = curva2(Math.min(1, u0 + h));
+    const A = { x: a.x + ox * 0.6, y: a.y + oy * 0.6 }, B = { x: b.x + ox * 0.6, y: b.y + oy * 0.6 };
+    const m = (B.y - A.y) / (B.x - A.x);
+    recta(A, m, 160, "rgba(66,223,255," + (0.3 + 0.4 * ciclo) + ")");
+    cx.fillStyle = "rgba(185,232,255,0.9)";
+    for (const P of [A, B]) { cx.beginPath(); cx.arc(P.x, P.y, 3, 0, Math.PI * 2); cx.fill(); }
+    etiqueta("h = " + h.toFixed(3), A.x - 8, A.y + 30, 0.75);
   }
 
   function medir() {
@@ -58,8 +110,9 @@ if (cv) {
     cx.clearRect(0, 0, cv.width, cv.height);
     ox += (tx - ox) * 0.06; oy += (ty - oy) * 0.06;
     cx.drawImage(fijo, ox * dpr, oy * dpr);
-    if (reducido) return;
     cx.scale(dpr, dpr);
+    tangente(reducido ? 4000 : t); secante(reducido ? 5000 : t);
+    if (reducido) return;
     const { x, y, r } = centro(), X = x + ox, Y = y + oy;
     // Barrido lento con estela
     const g = cx.createConicGradient ? cx.createConicGradient(ang - 0.9, X, Y) : null;

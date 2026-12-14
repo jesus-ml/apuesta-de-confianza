@@ -479,3 +479,4 @@ a.btn { text-decoration: none; }
 .nombre-sitio i, .sello i { font-family: KaTeX_Math, "Times New Roman", serif; font-style: italic; font-weight: 400; color: var(--cian); }
 .nombre-sitio i { margin-left: 4px; font-size: 1.1em; }
 .sello i { font-size: 21px; }
+body.en-acceso #reticula { opacity: 1; }
