@@ -629,3 +629,12 @@ body.arrancando .portada-texto .pildoras { animation-delay: 4.1s; }
 .nombre-sitio span { font-weight: 300; }
 @keyframes titulo { from { opacity: 0; filter: blur(14px) drop-shadow(0 0 0 rgba(0,0,0,0)); letter-spacing: .25em; } to { opacity: 1; filter: blur(0) drop-shadow(0 0 18px rgba(120, 190, 255, .45)); } }
 .nombre-grande span, .nombre-sitio span { margin-left: .01em; }
+
+/* Nombre quantix en Michroma (aire de menú de consola) */
+.nombre-grande, .nombre-grande span { font-family: "Michroma", var(--sans); font-weight: 400; }
+.nombre-grande { letter-spacing: .03em; font-size: clamp(2.8rem, 6.6vw, 6.2rem);
+  background: linear-gradient(180deg, #ffffff 0%, #dcefff 50%, #8ccaff 100%); -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(0 0 20px rgba(120, 190, 255, .5)); }
+.nombre-grande span { -webkit-text-fill-color: #42DFFF; }
+.nombre-sitio, .nombre-sitio span { font-family: "Michroma", var(--sans); font-weight: 400; font-size: 15px; letter-spacing: .03em; }
+.nombre-sitio { text-shadow: 0 0 12px rgba(120, 190, 255, .45); }
