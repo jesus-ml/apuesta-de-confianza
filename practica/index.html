@@ -17,7 +17,6 @@
 <div class="atmos" aria-hidden="true"><canvas id="reticula"></canvas><div class="horizonte"></div><div class="grano"></div></div>
 
 <aside class="riel" aria-hidden="true">
-  <div class="sello" id="inicio-riel"><i>∫</i></div>
   <div class="regla"><div class="cursor"><span id="tm-num">00</span></div></div>
   <div class="datos">
     <div class="estado"><i></i><span id="tm-enlace">En línea</span></div>
@@ -182,7 +181,7 @@ $("b-google").onclick = async () => {
   try { await entrarGoogle(); } catch (e) { $("aviso-login").textContent = "No se pudo entrar: " + (e.code || e.message); }
 };
 $("b-salir").onclick = () => salir();
-$("inicio").onclick = $("inicio-riel").onclick = () => usuario && perfil?.confirmado && mostrarMaterias();
+$("inicio").onclick = () => usuario && perfil?.confirmado && mostrarMaterias();
 $("m-materias").onclick = $("m-materias2").onclick = () => mostrarMaterias();
 $("m-temas").onclick = () => mostrarTemas(mid);
 $("b-volver").onclick = () => mostrarTemas(mid);

@@ -17,16 +17,16 @@ function fbm(x, y) { let t = 0, a = 0.5, f = 1; for (let o = 0; o < 5; o++) { t 
 const cv = document.getElementById("reticula");
 if (cv) {
   const cx = cv.getContext("2d");
-  let W = 0, H = 0, dpr = 1, fijo = null, ox = 0, oy = 0, tx = 0, ty = 0, ultimo = 0, brillos = [];
+  let W = 0, H = 0, dpr = 1, fijo = null, neb2 = null, capas = [], ox = 0, oy = 0, tx = 0, ty = 0, ultimo = 0, brillos = [], fugaz = null, proximaFugaz = 4000;
 
-  function nebulosa(g) {
+  function nebulosa(g, semilla = 0, ancho = W, alto = H) {
     // Se calcula a un cuarto de resolución y se escala: queda suave y es barato.
-    const w = Math.ceil(W / 4), h = Math.ceil(H / 4);
+    const w = Math.ceil(ancho / 4), h = Math.ceil(alto / 4);
     const peq = document.createElement("canvas"); peq.width = w; peq.height = h;
     const p = peq.getContext("2d"), img = p.createImageData(w, h), d = img.data;
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
       const x = i / w, y = j / h;
-      const q = fbm(x * 3.2 + 7.1, y * 3.2 + 1.3);
+      const q = fbm(x * 3.2 + 7.1 + semilla, y * 3.2 + 1.3 - semilla);
       const n = fbm(x * 2.4 + q * 1.6, y * 2.4 + q * 1.1);           // dominio deformado: nubes con remolinos
       const foco = Math.exp(-(((x - 0.3) ** 2) / 0.09 + ((y - 0.38) ** 2) / 0.05));
       const foco2 = Math.exp(-(((x - 0.78) ** 2) / 0.05 + ((y - 0.62) ** 2) / 0.06)) * 0.6;
@@ -39,7 +39,7 @@ if (cv) {
     }
     p.putImageData(img, 0, 0);
     g.imageSmoothingQuality = "high";
-    g.drawImage(peq, 0, 0, W, H);
+    g.drawImage(peq, 0, 0, ancho, alto);
   }
 
   function estrellas(g) {
@@ -59,13 +59,29 @@ if (cv) {
   function curva1(u) { const t = (u - 0.5) * 28; return { x: W * 0.52 + u * W * 0.46, y: H * 0.46 - sinc(t) * H * 0.2 }; }
   function curva2(u) { return { x: W * 0.05 + u * W * 0.36, y: H * 0.80 - (Math.sin(u * 5.2) * 0.55 + u * 0.6) * H * 0.11 }; }
 
+  // Capas que se mueven: la nebulosa (más grande que la pantalla para poder derivar) y dos planos de estrellas.
+  const MARGEN = 0.12;
+  function lienzo(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
   function dibujarFijo() {
-    fijo = document.createElement("canvas");
-    fijo.width = W * dpr; fijo.height = H * dpr;
-    const g = fijo.getContext("2d");
-    g.scale(dpr, dpr);
-    nebulosa(g);
-    estrellas(g);
+    const NW = Math.round(W * (1 + 2 * MARGEN)), NH = Math.round(H * (1 + 2 * MARGEN));
+    fijo = lienzo(NW, NH); nebulosa(fijo.getContext("2d"), 0, NW, NH);
+    // Segunda nebulosa, más tenue y con otra forma, que se desplaza en sentido contrario
+    neb2 = lienzo(Math.round(NW / 2), Math.round(NH / 2)); nebulosa(neb2.getContext("2d"), 9.3, neb2.width, neb2.height);
+    // Dos planos de estrellas (lejano y cercano), cada uno se repite en horizontal para desplazarse sin cortes
+    capas = [0.55, 1].map((brillo, i) => {
+      const c = lienzo(W * dpr, H * dpr), g = c.getContext("2d"); g.scale(dpr, dpr);
+      let s = 7 + i * 101;
+      const azar = () => (s = (s * 16807) % 2147483647) / 2147483647;
+      const n = Math.round((W * H) / (i ? 9000 : 5200));
+      for (let k = 0; k < n; k++) {
+        const x = azar() * W, y = azar() * H, r = i ? 0.9 + azar() * 1.1 : 0.5 + azar() * 0.6;
+        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2);
+        g.fillStyle = `rgba(${(205 + azar() * 50) | 0},${(225 + azar() * 30) | 0},255,${(0.25 + azar() * 0.6) * brillo})`; g.fill();
+      }
+      return { c, vel: i ? 7 : 2.5 };            // píxeles por segundo
+    });
+    let s = 77; const azar = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    brillos = Array.from({ length: 26 }, () => ({ x: azar() * W, y: azar() * H * 0.85, f: 0.5 + azar() * 1.5, d: azar() * 6 }));
   }
 
   function curvas() {
@@ -115,11 +131,45 @@ if (cv) {
     cx.setTransform(1, 0, 0, 1, 0, 0);
     cx.clearRect(0, 0, cv.width, cv.height);
     ox += (tx - ox) * 0.06; oy += (ty - oy) * 0.06;
-    cx.drawImage(fijo, (ox * 0.5 - 10) * dpr, (oy * 0.5 - 10) * dpr, (W + 20) * dpr, (H + 20) * dpr);
     cx.scale(dpr, dpr);
+    const seg = t / 1000;
+    // Nebulosa principal: deriva lenta en una órbita amplia (unos 3 minutos por vuelta)
+    const mx = W * MARGEN, my = H * MARGEN;
+    const nx = -mx + Math.sin(seg * 0.035) * mx * 0.9 + ox * 0.5, ny = -my + Math.cos(seg * 0.028) * my * 0.9 + oy * 0.5;
+    cx.drawImage(fijo, nx, ny, W + 2 * mx, H + 2 * my);
+    // Segunda capa de nebulosa, en sentido contrario y con mezcla aditiva suave
+    cx.globalCompositeOperation = "lighter"; cx.globalAlpha = 0.22 + 0.06 * Math.sin(seg * 0.2);
+    cx.drawImage(neb2, -mx - Math.sin(seg * 0.03) * mx * 0.9, -my - Math.cos(seg * 0.024) * my * 0.9, W + 2 * mx, H + 2 * my);
+    cx.globalAlpha = 1;
+    // Estrellas: dos planos que avanzan a distinta velocidad (paralaje)
+    for (const [i, cp] of capas.entries()) {
+      const des = ((seg * cp.vel) % W + W) % W, px = (i ? 1 : 0.4);
+      cx.drawImage(cp.c, -des + ox * px, oy * px, W, H);
+      cx.drawImage(cp.c, W - des + ox * px, oy * px, W, H);
+    }
+    cx.globalCompositeOperation = "source-over";
     for (const b of brillos) {
       const a = 0.25 + 0.75 * Math.max(0, Math.sin(t * 0.001 * b.f + b.d));
       cx.beginPath(); cx.arc(b.x + ox * 0.5, b.y + oy * 0.5, 1.4, 0, Math.PI * 2); cx.fillStyle = `rgba(234,244,255,${a})`; cx.fill();
+    }
+    // Estrella fugaz ocasional
+    if (!reducido) {
+      if (!fugaz && t > proximaFugaz) {
+        fugaz = { x: W * (0.2 + Math.random() * 0.7), y: H * Math.random() * 0.4, ang: Math.PI * (0.78 + Math.random() * 0.12), t0: t };
+        proximaFugaz = t + 6000 + Math.random() * 9000;
+      }
+      if (fugaz) {
+        const p = (t - fugaz.t0) / 1100;
+        if (p >= 1) fugaz = null;
+        else {
+          const L = 700 * p, hx = fugaz.x + Math.cos(fugaz.ang) * L, hy = fugaz.y + Math.sin(fugaz.ang) * L;
+          const cola = cx.createLinearGradient(hx, hy, hx - Math.cos(fugaz.ang) * 140, hy - Math.sin(fugaz.ang) * 140);
+          const al = Math.sin(p * Math.PI);
+          cola.addColorStop(0, `rgba(234,244,255,${0.9 * al})`); cola.addColorStop(1, "rgba(66,223,255,0)");
+          cx.strokeStyle = cola; cx.lineWidth = 1.6;
+          cx.beginPath(); cx.moveTo(hx, hy); cx.lineTo(hx - Math.cos(fugaz.ang) * 140, hy - Math.sin(fugaz.ang) * 140); cx.stroke();
+        }
+      }
     }
     // En la pantalla de acceso las curvas viven en las cápsulas; en las demás vistas van de fondo.
     if (W > 900 && !document.body.classList.contains("en-acceso")) { cx.globalAlpha = 0.4; curvas(); tangente(t); secante(t); cx.globalAlpha = 1; }
@@ -160,85 +210,86 @@ export function modulo(n, etiqueta) {
   if (c) c.style.setProperty("--pos", 8 + Math.max(0, Math.min(3, Number(n) || 0)) * 28 + "%");
 }
 
-// ---------- Cápsulas de la pantalla de acceso: una escena matemática recortada en franjas inclinadas ----------
+// ---------- Pantalla de acceso: un sistema dinámico con órbitas en forma de flor ----------
+// Flujo hamiltoniano de H(r, θ) = r / (1 + b·cos kθ): x' = ∂H/∂y, y' = −∂H/∂x.
+// Cada curva de nivel H = c es exactamente la flor r = c(1 + b·cos kθ); las partículas la recorren y dejan estela.
 export function mosaico(canvas) {
   if (!canvas) return;
   const g = canvas.getContext("2d");
   const W = 520, H = 560, d = Math.min(2, devicePixelRatio || 1);
   canvas.width = W * d; canvas.height = H * d;
-  const ang = (34 * Math.PI) / 180, cs = Math.cos(ang), sn = Math.sin(ang);
-  // Cuatro cápsulas paralelas, escalonadas a lo largo de su eje; luego se ajustan para caber completas.
-  const largos = [330, 450, 400, 300], desliz = [-10, 35, -15, 45], sep = 104;
-  let capsulas = largos.map((l, k) => ({ cx: k * sep * cs + desliz[k] * sn, cy: k * sep * sn - desliz[k] * cs, l }));
-  let ancho = 92;
-  (function ajustar() {
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (const c of capsulas) for (const e of [-1, 1]) {
-      const px = c.cx - e * (c.l / 2 - ancho / 2) * sn, py = c.cy + e * (c.l / 2 - ancho / 2) * cs;
-      x0 = Math.min(x0, px - ancho / 2); x1 = Math.max(x1, px + ancho / 2); y0 = Math.min(y0, py - ancho / 2); y1 = Math.max(y1, py + ancho / 2);
-    }
-    const m = 8, k = Math.min((W - 2 * m) / (x1 - x0), (H - 2 * m) / (y1 - y0));
-    const dx = (W - (x1 - x0) * k) / 2 - x0 * k, dy = (H - (y1 - y0) * k) / 2 - y0 * k;
-    capsulas = capsulas.map((c) => ({ cx: c.cx * k + dx, cy: c.cy * k + dy, l: c.l * k }));
-    ancho *= k;
-  })();
-  function forma(c) {
-    // Cápsula girada: se arma con la matriz de rotación para no depender de roundRect.
-    const r = ancho / 2, mitad = c.l / 2 - r;
-    const P = (x, y) => [c.cx + x * cs - y * sn, c.cy + x * sn + y * cs];
-    const [ax, ay] = P(0, -mitad), [bx, by] = P(0, mitad);
-    g.moveTo(...P(r, -mitad));
-    g.arc(ax, ay, r, ang, ang + Math.PI, true);
-    g.lineTo(...P(-r, mitad));
-    g.arc(bx, by, r, ang + Math.PI, ang + 2 * Math.PI, true);
-    g.closePath();
+  const k = 6, cx0 = W / 2, cy0 = 262, R = 215;
+  let a = 0.55;
+  const ham = (x, y) => Math.hypot(x, y) / (1 + a * Math.cos(k * Math.atan2(y, x)));
+  const e = 1e-4;
+  function vel(x, y) {
+    const hx = (ham(x + e, y) - ham(x - e, y)) / (2 * e), hy = (ham(x, y + e) - ham(x, y - e)) / (2 * e);
+    return [hy, -hx];
   }
-  const f = (x) => 0.55 * Math.sin(x * 1.3) + 0.25 * Math.sin(x * 2.9 + 1) + 0.08 * x;
-  const X = (x) => 40 + ((x + 3) / 7.5) * 440, Y = (y) => 300 - y * 150;
+  // Punto sobre la curva de nivel c en el ángulo θ
+  const sobre = (c, th) => { const r = c * (1 + a * Math.cos(k * th)); return [r * Math.cos(th), r * Math.sin(th)]; };
+  const N = innerWidth < 760 ? 420 : 900;
+  const nueva = () => { const c = 0.12 + Math.random() ** 0.8 * 0.46, th = Math.random() * Math.PI * 2; const [x, y] = sobre(c, th); return { x, y, c, vida: 200 + Math.random() * 400 }; };
+  const ps = Array.from({ length: N }, nueva);
+  const color = (c) => { const t = Math.min(1, c / 0.6); return [Math.round(234 - 168 * t), Math.round(244 - 21 * t), 255]; };
   const inicio = performance.now();
+  let previo = inicio;
+
+  function niveles() {
+    // Curvas de nivel tenues como estructura de fondo
+    g.lineWidth = 1;
+    for (let n = 1; n <= 6; n++) {
+      const c = n * 0.1;
+      g.beginPath();
+      for (let s = 0; s <= 360; s++) { const [x, y] = sobre(c, (s * Math.PI) / 180); const X = cx0 + x * R, Y = cy0 + y * R; s ? g.lineTo(X, Y) : g.moveTo(X, Y); }
+      g.strokeStyle = `rgba(66,223,255,${0.05 + n * 0.012})`; g.stroke();
+    }
+  }
+
   function cuadro(t) {
-    const s = (t - inicio) / 1000;
+    const s = (t - inicio) / 1000, dt = Math.min(0.05, (t - previo) / 1000); previo = t;
+    a = 0.55 + 0.15 * Math.sin(s * 0.35);                  // los pétalos se abren y se cierran
     g.setTransform(d, 0, 0, d, 0, 0);
-    g.clearRect(0, 0, W, H);
-    g.save();
-    g.beginPath(); capsulas.forEach(forma); g.clip();
-    const fondo = g.createLinearGradient(0, 0, W, H);
-    fondo.addColorStop(0, "#0b2f6b"); fondo.addColorStop(0.55, "#123f8f"); fondo.addColorStop(1, "#06152e");
-    g.fillStyle = fondo; g.fillRect(0, 0, W, H);
-    const luz = g.createRadialGradient(330, 200, 10, 330, 200, 320);
-    luz.addColorStop(0, "rgba(66,223,255,0.35)"); luz.addColorStop(1, "rgba(66,223,255,0)");
-    g.fillStyle = luz; g.fillRect(0, 0, W, H);
-    g.strokeStyle = "rgba(185,232,255,0.12)"; g.lineWidth = 1;
-    for (let x = -3; x <= 4.5; x += 0.5) { g.beginPath(); g.moveTo(X(x), 0); g.lineTo(X(x), H); g.stroke(); }
-    for (let y = -1.6; y <= 2; y += 0.4) { g.beginPath(); g.moveTo(0, Y(y)); g.lineTo(W, Y(y)); g.stroke(); }
-    g.strokeStyle = "rgba(185,232,255,0.35)";
-    g.beginPath(); g.moveTo(0, Y(0)); g.lineTo(W, Y(0)); g.moveTo(X(0), 0); g.lineTo(X(0), H); g.stroke();
-    // Área bajo la curva que crece y se encoge
-    const b = 0.2 + 1.6 * (0.5 + 0.5 * Math.sin(s * 0.5));
-    g.beginPath(); g.moveTo(X(-1), Y(0));
-    for (let x = -1; x <= b; x += 0.02) g.lineTo(X(x), Y(f(x)));
-    g.lineTo(X(b), Y(0)); g.closePath(); g.fillStyle = "rgba(66,223,255,0.2)"; g.fill();
-    // Curva
-    g.beginPath(); for (let x = -3; x <= 4.5; x += 0.02) { x === -3 ? g.moveTo(X(x), Y(f(x))) : g.lineTo(X(x), Y(f(x))); }
-    g.strokeStyle = "#EAF4FF"; g.lineWidth = 2.2; g.stroke();
-    // Tangente que recorre la curva
-    const x0 = 0.75 + 2.6 * Math.sin(s * 0.35), h = 1e-3, m = (f(x0 + h) - f(x0 - h)) / (2 * h), L = 1.4;
-    g.beginPath(); g.moveTo(X(x0 - L), Y(f(x0) - m * L)); g.lineTo(X(x0 + L), Y(f(x0) + m * L));
-    g.strokeStyle = "#42DFFF"; g.lineWidth = 2; g.stroke();
-    g.beginPath(); g.arc(X(x0), Y(f(x0)), 5, 0, Math.PI * 2); g.fillStyle = "#42DFFF"; g.fill();
-    g.restore();
-    g.lineWidth = 1.2; g.strokeStyle = "rgba(66,223,255,0.55)";
-    capsulas.forEach((c) => { g.beginPath(); forma(c); g.stroke(); });
-    // Lectura de la pendiente, encima de todo para que siempre se lea completa
-    const txt = "f′(x) = " + (m >= 0 ? "+" : "−") + Math.abs(m).toFixed(2);
-    g.font = "17px KaTeX_Main, 'Times New Roman', serif";
-    const tw = g.measureText(txt).width, lx = Math.min(W - tw - 14, Math.max(10, X(x0) + 14)), ly = Math.max(24, Y(f(x0)) - 18);
-    g.fillStyle = "rgba(5,11,24,0.72)"; g.fillRect(lx - 8, ly - 17, tw + 16, 25);
-    g.fillStyle = "#EAF4FF"; g.fillText(txt, lx, ly);
+    // Estela: se desvanece lo anterior hacia transparente
+    g.globalCompositeOperation = "destination-out";
+    g.fillStyle = "rgba(0,0,0,0.085)"; g.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = "source-over";
+    if (Math.floor(s * 10) % 3 === 0) niveles();
+    // Resplandor del centro
+    const luz = g.createRadialGradient(cx0, cy0, 0, cx0, cy0, 120);
+    luz.addColorStop(0, "rgba(66,223,255,0.05)"); luz.addColorStop(1, "rgba(66,223,255,0)");
+    g.fillStyle = luz; g.fillRect(cx0 - 120, cy0 - 120, 240, 240);
+    g.globalCompositeOperation = "lighter";
+    const paso = dt * 0.32;
+    for (const p of ps) {
+      // Runge-Kutta de orden 2
+      const [u1, v1] = vel(p.x, p.y);
+      const [u2, v2] = vel(p.x + u1 * paso / 2, p.y + v1 * paso / 2);
+      let nx = p.x + u2 * paso, ny = p.y + v2 * paso;
+      // Se proyecta de vuelta a su curva de nivel: H se conserva exactamente y la flor no se deforma.
+      { const th = Math.atan2(ny, nx), r = p.c * (1 + a * Math.cos(k * th)); nx = r * Math.cos(th); ny = r * Math.sin(th); }
+      const [r, gg, b] = color(p.c);
+      g.strokeStyle = `rgba(${r},${gg},${b},0.55)`; g.lineWidth = 1.1;
+      g.beginPath(); g.moveTo(cx0 + p.x * R, cy0 + p.y * R); g.lineTo(cx0 + nx * R, cy0 + ny * R); g.stroke();
+      p.x = nx; p.y = ny;
+      if (--p.vida < 0 || p.x * p.x + p.y * p.y > 1.6) Object.assign(p, nueva());
+    }
+    g.globalCompositeOperation = "source-over";
+    // Ecuaciones del sistema (su franja se limpia cada cuadro para que no se embarre con la estela)
+    g.clearRect(0, H - 70, W, 70);
+    g.font = "16px KaTeX_Main, 'Times New Roman', serif"; g.textAlign = "center";
+    g.shadowColor = "rgba(5,11,24,0.9)"; g.shadowBlur = 8;
+    g.fillStyle = "#EAF4FF";
+    g.fillText("H(r, \u03b8) = r / (1 + " + a.toFixed(2) + " cos 6\u03b8)", W / 2, H - 41);
+    g.fillStyle = "#B9E8FF";
+    g.fillText("\u1e8b = \u2202H/\u2202y,   \u1e8f = \u2212\u2202H/\u2202x", W / 2, H - 18);
+    g.textAlign = "start"; g.shadowBlur = 0;
     if (reducido) return;
     if (document.body.classList.contains("en-acceso") && !document.hidden) requestAnimationFrame(cuadro);
     else setTimeout(() => requestAnimationFrame(cuadro), 600);
   }
+  // Con movimiento reducido, se dibuja la flor completa una vez (sin animación)
+  if (reducido) { for (let n = 0; n < 220; n++) cuadro(inicio + n * 33); return; }
   requestAnimationFrame(cuadro);
 }
 

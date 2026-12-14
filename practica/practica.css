@@ -525,3 +525,5 @@ body.en-acceso .barra .marca { visibility: hidden; }
   -webkit-text-fill-color: var(--cian); color: var(--cian); }
 .sello i { font-family: KaTeX_Size2, KaTeX_Main, serif; font-style: normal; font-size: 20px; }
 .sello i { font-family: KaTeX_Main, serif; font-size: 22px; line-height: 1; display: block; transform: translateY(-1px); }
+
+.riel .regla { margin-top: 8px; }
