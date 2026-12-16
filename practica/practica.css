@@ -733,3 +733,13 @@ body:not(.en-acceso) .fondo-torres { opacity: .55; filter: blur(1.5px) saturate(
   .instruccion > .micro { display: block; margin-bottom: 10px; }
   .notacion { overflow-x: auto; width: 100%; -webkit-overflow-scrolling: touch; }
 }
+
+/* ============================================================
+   Sin destellos al cargar: todo empieza en negro
+   ============================================================ */
+html.cargando, html.cargando body { background: #000; }
+html.cargando body > :not(.arranque) { opacity: 0 !important; }
+html.arranca #arranque { display: grid !important; }
+html.arranca #arranque.fuera { display: grid !important; }
+@keyframes destapar { from { opacity: 0; } }
+html.destapando body > :not(.arranque):not(.oculto) { animation: destapar .8s ease both; }

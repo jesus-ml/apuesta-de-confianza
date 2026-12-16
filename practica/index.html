@@ -11,9 +11,19 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mathjs@13.2.0/lib/browser/math.js"></script>
-<link rel="stylesheet" href="practica.css?v=20261214t">
+<link rel="stylesheet" href="practica.css?v=20261216a">
+<script>
+// Antes de pintar nada: la página arranca en negro y se decide si toca la intro.
+(function () { var h = document.documentElement; h.classList.add("cargando");
+  try { if (sessionStorage.getItem("arranque") !== "1" && !matchMedia("(prefers-reduced-motion: reduce)").matches) h.classList.add("arranca"); } catch (e) {}
+  setTimeout(function () { h.classList.remove("cargando"); }, 8000); })();
+</script>
 </head>
 <body>
+<div class="arranque oculto" id="arranque" aria-hidden="true">
+  <div class="orbes"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="destello"></div>
+</div>
 <div class="fondo-torres" aria-hidden="true"><canvas id="torres"></canvas></div>
 <div class="atmos" aria-hidden="true"><canvas id="reticula"></canvas><div class="horizonte"></div><div class="grano"></div></div>
 
@@ -119,16 +129,12 @@
   </section>
 </div>
 
-<div class="arranque oculto" id="arranque" aria-hidden="true">
-  <div class="orbes"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-  <div class="destello"></div>
-</div>
 <div class="teclado oculto" id="teclado" aria-label="Símbolos matemáticos"></div>
 
 <script type="module">
-import { auth, db, ref, get, set, update, push, serverTimestamp, onAuthStateChanged, esAdmin, entrarGoogle, salir, conGoogle, esc, conFormulas, tex, ordenar } from "./fb.js?v=20261214t";
-import { armarIntento, revisar, respuestaTex, aTex, opcionCorrecta } from "./motor.js?v=20261214t";
-import { modulo, mosaico, torres } from "./escena.js?v=20261214t";
+import { auth, db, ref, get, set, update, push, serverTimestamp, onAuthStateChanged, esAdmin, entrarGoogle, salir, conGoogle, esc, conFormulas, tex, ordenar } from "./fb.js?v=20261216a";
+import { armarIntento, revisar, respuestaTex, aTex, opcionCorrecta } from "./motor.js?v=20261216a";
+import { modulo, mosaico, torres } from "./escena.js?v=20261216a";
 torres(document.getElementById("torres"));
 mosaico(document.getElementById("mosaico"));
 
@@ -136,11 +142,10 @@ const $ = (id) => document.getElementById(id);
 // ---------- Arranque: una vez por sesión, se salta con un clic ----------
 (function arranque() {
   const a = document.getElementById("arranque");
-  let visto = false; try { visto = sessionStorage.getItem("arranque") === "1"; } catch {}
-  if (visto || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!document.documentElement.classList.contains("arranca")) { a.remove(); return; }
   try { sessionStorage.setItem("arranque", "1"); } catch {}
   a.classList.remove("oculto"); document.body.classList.add("arrancando");
-  const fin = () => { a.classList.add("fuera"); document.body.classList.remove("arrancando"); setTimeout(() => a.remove(), 1200); };
+  const fin = () => { document.documentElement.classList.remove("arranca"); a.classList.add("fuera"); document.body.classList.remove("arrancando"); setTimeout(() => a.remove(), 1200); };
   const tm = setTimeout(fin, 3300);
   a.addEventListener("click", () => { clearTimeout(tm); fin(); });
 })();
@@ -253,7 +258,8 @@ addEventListener("focus", volverAPagina);
 document.addEventListener("visibilitychange", () => { if (document.getElementById("v-practica").classList.contains("oculto")) return; document.hidden ? irseDePagina() : volverAPagina(); });
 
 const VISTAS = ["v-login", "v-registro", "v-materias", "v-temas", "v-practica"];
-const ver = (v) => { VISTAS.forEach((x) => $(x).classList.toggle("oculto", x !== v)); document.body.classList.toggle("en-acceso", v === "v-login"); scrollTo(0, 0); };
+const destapar = () => { const h = document.documentElement; if (!h.classList.contains("cargando")) return; h.classList.remove("cargando"); h.classList.add("destapando"); setTimeout(() => h.classList.remove("destapando"), 900); };
+const ver = (v) => { destapar(); VISTAS.forEach((x) => $(x).classList.toggle("oculto", x !== v)); document.body.classList.toggle("en-acceso", v === "v-login"); scrollTo(0, 0); };
 const dos = (n) => String(n).padStart(2, "0");
 let perfil = {}, usuario = null, materias = {}, todosTemas = {}, temas = {}, mid = null, tid = null, actual = [], inicio = 0, calificado = false;
 
