@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mathjs@13.2.0/lib/browser/math.js"></script>
-<link rel="stylesheet" href="practica.css?v=20261216a">
+<link rel="stylesheet" href="practica.css?v=20261216b">
 <script>
 // Antes de pintar nada: la página arranca en negro y se decide si toca la intro.
 (function () { var h = document.documentElement; h.classList.add("cargando");
@@ -28,7 +28,6 @@
 <div class="atmos" aria-hidden="true"><canvas id="reticula"></canvas><div class="horizonte"></div><div class="grano"></div></div>
 
 <aside class="riel" aria-hidden="true">
-  <div class="regla"><div class="cursor"><span id="tm-num">00</span></div></div>
   <div class="datos">
     <div class="estado"><i></i><span id="tm-enlace">En línea</span></div>
     <span id="tm-reloj">00:00:00</span>
@@ -132,9 +131,9 @@
 <div class="teclado oculto" id="teclado" aria-label="Símbolos matemáticos"></div>
 
 <script type="module">
-import { auth, db, ref, get, set, update, push, serverTimestamp, onAuthStateChanged, esAdmin, entrarGoogle, salir, conGoogle, esc, conFormulas, tex, ordenar } from "./fb.js?v=20261216a";
-import { armarIntento, revisar, respuestaTex, aTex, opcionCorrecta } from "./motor.js?v=20261216a";
-import { modulo, mosaico, torres } from "./escena.js?v=20261216a";
+import { auth, db, ref, get, set, update, push, serverTimestamp, onAuthStateChanged, esAdmin, entrarGoogle, salir, conGoogle, esc, conFormulas, tex, ordenar } from "./fb.js?v=20261216b";
+import { armarIntento, revisar, respuestaTex, aTex, opcionCorrecta } from "./motor.js?v=20261216b";
+import { modulo, mosaico, torres } from "./escena.js?v=20261216b";
 torres(document.getElementById("torres"));
 mosaico(document.getElementById("mosaico"));
 

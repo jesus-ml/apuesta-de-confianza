@@ -743,3 +743,11 @@ html.arranca #arranque { display: grid !important; }
 html.arranca #arranque.fuera { display: grid !important; }
 @keyframes destapar { from { opacity: 0; } }
 html.destapando body > :not(.arranque):not(.oculto) { animation: destapar .8s ease both; }
+
+/* ============================================================
+   Sin reglas graduadas: ni en el encabezado ni en el riel.
+   Del riel solo queda el cronómetro abajo, discreto.
+   ============================================================ */
+.barra::before { content: none; }
+.riel { border-right: 0; background: none; backdrop-filter: none; justify-content: flex-end; pointer-events: none; }
+.riel .regla { display: none; }
