@@ -142,8 +142,10 @@ export function generar(pl, rnd = Math.random) {
 
   const opciones = tipo === "opcion" ? String(pl.opciones || "").split(";").map((o) => o.trim().replace(/\[\[([^\]]+)\]\]/g, (_, e) => numTexto(M().evaluate(e, sc)))).filter(Boolean) : [];
   const variosResp = tipo === "varios" || tipo === "intervalo" || tipo === "desigualdad";
+  const pista = String(pl.pista || "").replace(/\[\[([^\]]+)\]\]/g, (_, e) => numTexto(M().evaluate(e, sc)));
   return {
     enunciado,
+    pista,
     tipo,
     opciones,
     valores,
@@ -262,12 +264,71 @@ export function respuestaTex(ej) {
 
 // Elige qué plantillas salen en un intento: recorre todas antes de repetir, en orden aleatorio.
 export function armarIntento(plantillas, n, rnd = Math.random) {
-  const lista = Object.values(plantillas || {});
+  const lista = Object.entries(plantillas || {});
   if (!lista.length) return [];
   const sale = [];
   while (sale.length < n) {
     const ronda = [...lista].sort(() => rnd() - 0.5);
     sale.push(...ronda);
   }
-  return sale.slice(0, n).map((pl) => ({ pl, ej: generar(pl, rnd) }));
+  return sale.slice(0, n).map(([id, pl]) => ({ id, pl, ej: generar(pl, rnd) }));
+}
+
+// ---------- Lectura de lo que escribe el alumno, antes de calificar ----------
+// Devuelve { ok: true, tex } si se entiende, o { ok: false, msg } con una explicación corta.
+const FUNCIONES = new Set(["sqrt", "sin", "cos", "tan", "sec", "csc", "cot", "log", "ln", "exp", "abs", "asin", "acos", "atan", "cbrt", "nthRoot", "log10", "log2"]);
+const CONSTANTES = new Set(["pi", "e", "Infinity", "inf", "i"]);
+function balance(s) {
+  let n = 0;
+  for (const c of s) { if (c === "(") n++; if (c === ")") n--; if (n < 0) return "Sobra un paréntesis de cierre «)».";  }
+  return n > 0 ? (n === 1 ? "Falta cerrar un paréntesis «)»." : `Faltan cerrar ${n} paréntesis «)».`) : "";
+}
+export function diagnosticar(ej, texto) {
+  const s = String(texto ?? "").trim();
+  if (!s) return { ok: true, vacio: true, tex: "" };
+  const tipo = ej?.tipo || "numero";
+  if (tipo === "opcion") return { ok: true, tex: "" };
+  if (tipo === "intervalo") {
+    const t = s.replace(/−/g, "-");
+    if (!/^[\[(]/.test(t)) return { ok: false, msg: "Empieza con «[» o «(»." };
+    if (!/[\])]$/.test(t)) return { ok: false, msg: "Termina con «]» o «)»." };
+    const dentro = t.slice(1, -1);
+    if (!/[,;]/.test(dentro)) return { ok: false, msg: "Separa los dos extremos con una coma: [a, b)." };
+    const v = leerIntervalo(t);
+    if (!v) return { ok: false, msg: "No reconozco uno de los extremos. Usa números, fracciones como 2/3 o inf." };
+    if (v.lo > v.hi) return { ok: true, tex: intervaloTex(v.lo, v.hi, v.ci, v.cd), aviso: "El extremo izquierdo es mayor que el derecho." };
+    return { ok: true, tex: intervaloTex(v.lo, v.hi, v.ci, v.cd) };
+  }
+  if (tipo === "desigualdad") {
+    if (!/[<>≤≥]/.test(s)) return { ok: false, msg: "Usa <, <=, > o >=, por ejemplo -2 <= x < 5." };
+    if (!/x/.test(s)) return { ok: false, msg: "La desigualdad debe tener la x." };
+    const v = leerDesigualdad(s);
+    if (!v) return { ok: false, msg: "No la entiendo. Escríbela como a < x <= b o como x >= a." };
+    return { ok: true, tex: desigTex(v.lo, v.hi, v.ci, v.cd) };
+  }
+  const norm = normalizar(s);
+  const b = balance(norm);
+  if (b) return { ok: false, msg: b };
+  let arbol;
+  try { arbol = M().parse(norm); } catch { return { ok: false, msg: /[+\-*/^]\s*$/.test(norm) ? "Quedó una operación sin terminar al final." : "Revisa la notación: algo no se puede leer." }; }
+  const permitidas = tipo === "expresion" ? String(ej.variable || "x").split(",").map((v) => v.trim()).filter(Boolean) : [];
+  const raras = new Set(), funRaras = new Set();
+  arbol.traverse((n, ruta, padre) => {
+    if (!n.isSymbolNode) return;
+    if (padre && padre.isFunctionNode && ruta === "fn") { if (!FUNCIONES.has(n.name)) funRaras.add(n.name); return; }
+    if (!CONSTANTES.has(n.name) && !permitidas.includes(n.name)) raras.add(n.name);
+  });
+  if (funRaras.size) return { ok: false, msg: `No conozco la función «${[...funRaras][0]}». Puedes usar sqrt, sin, cos, tan, log y exp.` };
+  if (raras.size) {
+    const r = [...raras][0];
+    if (tipo !== "expresion") return { ok: false, msg: `La respuesta debe ser un número y aparece «${r}».` };
+    return { ok: false, msg: `No sé qué es «${r}». ${permitidas.length === 1 ? "Solo puedes usar la letra " + permitidas[0] : "Puedes usar " + permitidas.join(", ")}.` };
+  }
+  if (tipo !== "expresion") {
+    try { const v = Number(M().evaluate(norm)); if (Number.isNaN(v)) return { ok: false, msg: "Eso no da un número." }; }
+    catch { return { ok: false, msg: "Eso no da un número." }; }
+  }
+  let tex = null;
+  try { tex = arbol.toTex(OPC); } catch {}
+  return { ok: true, tex: tex ?? s };
 }

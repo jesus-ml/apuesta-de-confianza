@@ -47,3 +47,11 @@ for (const [mid, t] of temas) {
     }
   });
 }
+
+test("las pistas se arman bien y la respuesta correcta siempre se puede leer", () => {
+  for (const [mid, t] of temas) for (const [k, pl] of Object.entries(t.plantillas)) for (let n = 0; n < 15; n++) {
+    const ej = M.generar(pl);
+    assert.ok(!/\[\[/.test(ej.pista), `${mid}/${t.id}/${k} pista`);
+    correcta(ej).forEach((v) => assert.ok(M.diagnosticar(ej, v).ok, `${mid}/${t.id}/${k}: «${v}» marcada como ilegible`));
+  }
+});

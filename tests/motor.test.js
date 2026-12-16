@@ -125,3 +125,23 @@ test("armarIntento usa todas las plantillas antes de repetir", () => {
   assert.equal(M.armarIntento(pls, 7).length, 7);
   assert.deepEqual(M.armarIntento({}, 5), []);
 });
+
+test("diagnosticar explica lo que no se entiende", () => {
+  const d = (tipo, v, extra = {}) => M.diagnosticar({ tipo, variable: "x", ...extra }, v);
+  assert.equal(d("intervalo", "[-2, 5)").ok, true);
+  assert.match(d("intervalo", "-2, 5)").msg, /Empieza/);
+  assert.match(d("intervalo", "[2 5]").msg, /coma/);
+  assert.equal(d("desigualdad", "-2 <= x < 5").ok, true);
+  assert.equal(d("numero", "sqrt(5)/2").ok, true);
+  assert.match(d("numero", "(3+4").msg, /paréntesis/);
+  assert.match(d("numero", "2x").msg, /número/);
+  assert.equal(d("expresion", "3x^2-4x+1").ok, true);
+  assert.match(d("expresion", "3y^2").msg, /«y»/);
+  assert.match(d("expresion", "seno(x)").msg, /función/);
+  assert.equal(d("numero", "  ").vacio, true);
+});
+
+test("armarIntento dice de qué plantilla sale cada ejercicio", () => {
+  const r = M.armarIntento({ uno: { enunciado: "a", variables: "a = 1", respuesta: "a" } }, 2);
+  assert.deepEqual(r.map((x) => x.id), ["uno", "uno"]);
+});

@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mathjs@13.2.0/lib/browser/math.js"></script>
-<link rel="stylesheet" href="practica.css?v=20261216b">
+<link rel="stylesheet" href="practica.css?v=20261216c">
 </head>
 <body>
 <div class="fondo-torres" aria-hidden="true"><canvas id="torres"></canvas></div>
@@ -44,7 +44,7 @@
       <div class="mod-id">Seguimiento y contenido</div>
       <h1 class="titular" style="font-size:clamp(2.2rem,5vw,4.2rem)">Registro de <em>práctica.</em></h1>
     </div>
-    <div class="pestanas" role="tablist"><button id="p-cal" aria-pressed="true"><span>01</span>Calificaciones</button><button id="p-temas" aria-pressed="false"><span>02</span>Temas y ejercicios</button><button id="p-imp" aria-pressed="false"><span>03</span>Importar</button></div>
+    <div class="pestanas" role="tablist"><button id="p-cal" aria-pressed="true"><span>01</span>Calificaciones</button><button id="p-est" aria-pressed="false"><span>02</span>Por ejercicio</button><button id="p-temas" aria-pressed="false"><span>03</span>Temas y ejercicios</button><button id="p-imp" aria-pressed="false"><span>04</span>Importar</button></div>
 
     <!-- Calificaciones -->
     <div id="s-cal" class="seccion">
@@ -59,6 +59,17 @@
         <table><thead><tr><th>Alumno</th><th>Tema</th><th>Intentos</th><th>Mejor</th><th>Último</th><th>Promedio</th><th>Última vez</th></tr></thead><tbody id="tabla"></tbody></table>
       </div>
       <div class="historial" id="historial"></div>
+    </div>
+
+    <!-- Estadísticas por ejercicio -->
+    <div id="s-est" class="seccion oculto">
+      <div class="filtros">
+        <label class="micro">Tema<select id="e-tema"></select></label>
+        <label class="micro">Grupo<select id="e-grupo"></select></label>
+        <span class="resumen" id="e-resumen"></span>
+      </div>
+      <div id="e-destacado"></div>
+      <div id="e-lista" class="est-lista"></div>
     </div>
 
     <!-- Temas -->
@@ -86,10 +97,10 @@
 </div>
 
 <script type="module">
-import { auth, db, ref, get, set, update, onValue, remove, onAuthStateChanged, entrarGoogle, salir, esAdmin, conGoogle, esc, conFormulas, tex, slug, ordenar, fecha } from "./fb.js?v=20261216b";
-import { generar, revisar, respuestaTex, aTex, opcionCorrecta } from "./motor.js?v=20261216b";
-import { BANCOS } from "./bancos.js?v=20261216b";
-import { modulo, torres } from "./escena.js?v=20261216b";
+import { auth, db, ref, get, set, update, onValue, remove, onAuthStateChanged, entrarGoogle, salir, esAdmin, conGoogle, esc, conFormulas, tex, slug, ordenar, fecha } from "./fb.js?v=20261216c";
+import { generar, revisar, respuestaTex, aTex, opcionCorrecta } from "./motor.js?v=20261216c";
+import { BANCOS } from "./bancos.js?v=20261216c";
+import { modulo, torres } from "./escena.js?v=20261216c";
 torres(document.getElementById("torres"));
 
 const $ = (id) => document.getElementById(id);
@@ -112,15 +123,15 @@ onAuthStateChanged(auth, (u) => {
   $("nombre").textContent = u.email; $("usuario").classList.remove("oculto"); modulo(1, "C1");
   $("v-login").classList.add("oculto"); $("v-panel").classList.remove("oculto");
   const oir = (ruta, fn) => quitarOyentes.push(onValue(ref(db, ruta), (s) => fn(s.val() || {}), (e) => toast("Error de permisos al leer " + ruta + ". ¿Ya pegaste las reglas nuevas en Firebase?")));
-  oir("practica/materias", (v) => { materias = v; pintarFiltros(); pintarArbol(); });
-  oir("practica/temas", (v) => { temas = v; pintarFiltros(); pintarArbol(); });
-  oir("practica/alumnos", (v) => { alumnos = v; pintarTabla(); });
-  oir("practica/intentos", (v) => { intentos = v; pintarTabla(); });
+  oir("practica/materias", (v) => { materias = v; pintarFiltros(); pintarArbol(); filtrosEst(); });
+  oir("practica/temas", (v) => { temas = v; pintarFiltros(); pintarArbol(); filtrosEst(); });
+  oir("practica/alumnos", (v) => { alumnos = v; pintarTabla(); filtrosEst(); });
+  oir("practica/intentos", (v) => { intentos = v; pintarTabla(); pintarEst(); });
 });
 
 // ---------- pestañas ----------
-const PEST = { "p-cal": "s-cal", "p-temas": "s-temas", "p-imp": "s-imp" };
-const NOMBRES = { "p-cal": 1, "p-temas": 2, "p-imp": 3 };
+const PEST = { "p-cal": "s-cal", "p-est": "s-est", "p-temas": "s-temas", "p-imp": "s-imp" };
+const NOMBRES = { "p-cal": 1, "p-est": 2, "p-temas": 3, "p-imp": 4 };
 Object.keys(PEST).forEach((b) => $(b).onclick = () => { Object.entries(PEST).forEach(([bb, s]) => { $(bb).setAttribute("aria-pressed", bb === b); $(s).classList.toggle("oculto", bb !== b); }); modulo(NOMBRES[b], "C" + NOMBRES[b]); });
 
 // ---------- calificaciones ----------
@@ -189,6 +200,61 @@ $("b-csv").onclick = () => {
   const csv = "﻿" + rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "intentos_practica.csv"; a.click();
 };
+
+// ---------- estadísticas por ejercicio ----------
+function filtrosEst() {
+  const t0 = $("e-tema").value, g0 = $("e-grupo").value;
+  const ops = ordenar(materias).flatMap(([mid, m]) => ordenar(temas[mid]).map(([tid, t]) => `<option value="${esc(mid + "/" + tid)}">${esc(m.nombre)}: ${esc(t.nombre)}</option>`));
+  $("e-tema").innerHTML = ops.join("") || `<option value="">Sin temas</option>`;
+  if (t0 && [...$("e-tema").options].some((o) => o.value === t0)) $("e-tema").value = t0;
+  const grupos = [...new Set(Object.values(alumnos).map((a) => (a.grupo || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  $("e-grupo").innerHTML = `<option value="">Todos</option>` + grupos.map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join("");
+  $("e-grupo").value = grupos.includes(g0) ? g0 : "";
+  pintarEst();
+}
+$("e-tema").onchange = pintarEst;
+$("e-grupo").onchange = pintarEst;
+const mediana = (xs) => { if (!xs.length) return null; const o = [...xs].sort((a, b) => a - b), m = o.length >> 1; return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2; };
+function pintarEst() {
+  if (!$("e-tema").value) { $("e-lista").innerHTML = `<div class="vacio">Todavía no hay temas.</div>`; $("e-destacado").innerHTML = ""; $("e-resumen").textContent = ""; return; }
+  const [mid, tid] = $("e-tema").value.split("/"), g = $("e-grupo").value, tema = temas[mid]?.[tid] || {};
+  const pls = tema.plantillas || {};
+  const grupos = {}; let nInt = 0; const quienes = new Set();
+  for (const [uid, porMat] of Object.entries(intentos)) {
+    if (g && (alumnos[uid]?.grupo || "").trim() !== g) continue;
+    for (const x of Object.values(porMat?.[mid]?.[tid] || {})) {
+      nInt++; quienes.add(uid);
+      for (const it of x.items || []) {
+        const k = it.p && pls[it.p] ? it.p : "_";
+        const G = grupos[k] ||= { n: 0, ok: 0, seg: [], alumnos: new Set(), malas: {} };
+        G.n++; if (it.ok) G.ok++; if (it.s != null && it.s > 0) G.seg.push(it.s); G.alumnos.add(uid);
+        if (!it.ok) { const r = String(it.r || "").trim() || "(vacío)"; G.malas[r] = (G.malas[r] || 0) + 1; }
+      }
+    }
+  }
+  $("e-resumen").textContent = `${quienes.size} ${quienes.size === 1 ? "alumno" : "alumnos"}, ${nInt} ${nInt === 1 ? "intento" : "intentos"}`;
+  const semilla = (t) => { let x = [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) || 1; return () => ((x = (x * 1103515245 + 12345) >>> 0) / 4294967296); };
+  const ejemplo = (pl, k) => { try { return conFormulas(generar(pl, semilla(k)).enunciado); } catch { return esc(pl.enunciado || ""); } };
+  const lista = Object.entries(pls).map(([k, pl]) => ({ k, pl, G: grupos[k] }));
+  const conDatos = lista.filter((x) => x.G).sort((a, b) => a.G.ok / a.G.n - b.G.ok / b.G.n);
+  const sinDatos = lista.filter((x) => !x.G);
+  const fila = ({ k, pl, G }) => {
+    const pct = G ? Math.round((G.ok / G.n) * 100) : null, med = G ? mediana(G.seg) : null;
+    const mala = G ? Object.entries(G.malas).sort((a, b) => b[1] - a[1])[0] : null;
+    const color = pct == null ? "var(--gris)" : pct >= 80 ? "var(--cian)" : pct >= 60 ? "var(--electrico)" : "var(--error)";
+    return `<div class="est-fila ${G ? "" : "sin"}">
+      <div class="est-pct" style="--v:${pct ?? 0}%;--c:${color}"><b>${pct == null ? "—" : pct + "%"}</b><i></i><span>${G ? "de aciertos" : "sin respuestas"}</span></div>
+      <div class="est-txt"><div class="est-ej">${ejemplo(pl, k)}</div>
+        <div class="est-datos">${G ? `<span>${G.n} ${G.n === 1 ? "respuesta" : "respuestas"} de ${G.alumnos.size} ${G.alumnos.size === 1 ? "alumno" : "alumnos"}</span>${med != null ? `<span>tiempo típico ${dur(med)}</span>` : ""}${mala && mala[1] > 1 ? `<span>error más común: ${pl.tipo === "opcion" ? conFormulas(mala[0]) : `<code>${esc(mala[0])}</code>`} (${mala[1]} veces)</span>` : ""}` : `<span>Plantilla ${esc(k)}</span>`}</div></div>
+    </div>`;
+  };
+  const viejo = grupos._;
+  $("e-lista").innerHTML = [...conDatos, ...sinDatos].map(fila).join("") +
+    (viejo ? `<div class="vacio" style="margin-top:14px">${viejo.n} respuestas de intentos anteriores a esta función no dicen de qué plantilla salieron; no se cuentan arriba.</div>` : "") || `<div class="vacio">Este tema no tiene plantillas.</div>`;
+  const peor = conDatos[0];
+  $("e-destacado").innerHTML = peor && peor.G.n >= 3 && peor.G.ok / peor.G.n < 0.7
+    ? `<div class="est-alerta"><i></i><span>Lo que más le cuesta ${g ? "al grupo " + esc(g) : "al grupo"}: <b>${Math.round((peor.G.ok / peor.G.n) * 100)}% de aciertos</b> en el ejercicio de abajo. Puede valer la pena repasarlo en clase.</span></div>` : "";
+}
 
 // ---------- temas ----------
 function pintarArbol() {
@@ -285,6 +351,7 @@ function pintarPlantillas() {
         <label class="${p.tipo === "opcion" ? "" : "oculto"}">Opciones (separadas con ;)<input class="campo" data-c="opciones" value="${esc(p.opciones || "")}" placeholder="Sí; No"></label>
         <label class="${["numero", "varios"].includes(p.tipo) ? "" : "oculto"}">Tolerancia (opcional)<input class="campo" data-c="tolerancia" value="${esc(p.tolerancia ?? "")}" placeholder="0.01"></label>
       </div>
+      <label>Pista al fallar (opcional; acepta $fórmulas$ y [[variables]])<textarea class="campo" data-c="pista" rows="2" placeholder="Recuerda que el corchete incluye el extremo.">${esc(p.pista || "")}</textarea></label>
       <div class="prueba oculto"></div>
     </div>`).join("") || `<div class="vacio">Sin plantillas.</div>`;
   $("plantillas").querySelectorAll(".plantilla").forEach((div) => {
@@ -304,7 +371,7 @@ function probar(p, caja) {
   caja.classList.remove("oculto");
   try {
     const ej = generar(p);
-    caja.innerHTML = `<span class="rotulo" style="margin-top:0">Ejemplo generado</span><div>${conFormulas(ej.enunciado)}</div>${ej.opciones.length ? `<span class="rotulo">Opciones</span><div>${ej.opciones.map((o, k) => tex(String(k)) + ": " + conFormulas(o)).join("&emsp;")}</div>` : ""}<span class="rotulo">Respuesta esperada</span><div>${ej.tipo === "opcion" ? conFormulas(ej.opciones[opcionCorrecta(ej)] || "") : tex(respuestaTex(ej))}</div>
+    caja.innerHTML = `<span class="rotulo" style="margin-top:0">Ejemplo generado</span><div>${conFormulas(ej.enunciado)}</div>${ej.opciones.length ? `<span class="rotulo">Opciones</span><div>${ej.opciones.map((o, k) => tex(String(k)) + ": " + conFormulas(o)).join("&emsp;")}</div>` : ""}<span class="rotulo">Respuesta esperada</span><div>${ej.tipo === "opcion" ? conFormulas(ej.opciones[opcionCorrecta(ej)] || "") : tex(respuestaTex(ej))}</div>${ej.pista ? `<span class="rotulo">Pista</span><div>${conFormulas(ej.pista)}</div>` : ""}
       <span class="rotulo">Prueba de revisión</span><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><input class="campo" style="width:240px" placeholder="Escribe una respuesta"><span class="r"></span><button class="btn chico">Otro ejemplo</button></div>`;
     const inp = caja.querySelector("input");
     inp.oninput = () => { const vs = ej.tipo === "varios" ? inp.value.split(";") : [inp.value]; caja.querySelector(".r").innerHTML = (aTex(vs[0]) ? tex(aTex(vs[0])) + " " : "") + (revisar(ej, vs) ? '<span style="color:var(--cian);font-weight:600">Aceptada</span>' : '<span style="color:var(--error);font-weight:600">Rechazada</span>'); };
@@ -322,6 +389,7 @@ function validarTema(t) {
     for (let k = 0; k < 20; k++) {
       let ej;
       try { ej = generar(p); } catch (e) { throw new Error(`Plantilla ${i + 1}: ${e.message}`); }
+      if (/\[\[/.test(ej.pista)) throw new Error(`Plantilla ${i + 1}: quedó un [[ ]] sin cerrar en la pista.`);
       if (/\[\[/.test(ej.enunciado)) throw new Error(`Plantilla ${i + 1}: quedó un [[ ]] sin cerrar en el enunciado.`);
       try {
         respuestaTex(ej);
@@ -365,7 +433,7 @@ $("b-importar").onclick = async () => {
   try { const n = await importar(JSON.parse($("imp-json").value)); $("imp-aviso").textContent = `Listo: ${n} temas importados.`; $("imp-json").value = ""; }
   catch (e) { $("imp-aviso").textContent = "Error: " + e.message; }
 };
-import("./temas/indice.js?v=20261216b").then(({ LISTOS }) => {
+import("./temas/indice.js?v=20261216c").then(({ LISTOS }) => {
   $("listos").innerHTML = `<h2 style="margin:6px 0 0">Temas listos para importar</h2>` + LISTOS.map((t, i) => `<div class="tema-listo"><span><strong>${esc(t.nombre)}</strong> <span class="sub">${esc(t.materia)}</span></span><button class="btn chico" data-listo="${i}">Importar</button></div>`).join("");
   $("listos").querySelectorAll("[data-listo]").forEach((b) => b.onclick = async () => {
     try { const d = await (await fetch("temas/" + LISTOS[+b.dataset.listo].archivo, { cache: "no-store" })).json(); const n = await importar(d); b.textContent = "Importado"; b.disabled = true; toast(`Listo: ${n} tema importado`); }

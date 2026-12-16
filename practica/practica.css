@@ -751,3 +751,70 @@ html.destapando body > :not(.arranque):not(.oculto) { animation: destapar .8s ea
 .barra::before { content: none; }
 .riel { border-right: 0; background: none; backdrop-filter: none; justify-content: flex-end; pointer-events: none; }
 .riel .regla { display: none; }
+
+/* ============================================================
+   Experiencia de consola: lectura en vivo, pistas, avisos de sistema
+   ============================================================ */
+/* Lectura en vivo bajo cada respuesta */
+.lectura { align-items: center; gap: 14px; margin-top: 14px; padding: 10px 14px; border-radius: 12px; min-height: 44px;
+  background: rgba(66, 223, 255, .05); border: 1px solid rgba(66, 223, 255, .14); transition: opacity .35s, background .35s, border-color .35s; }
+.lectura.vacia { opacity: 0; pointer-events: none; }
+.lectura .rot { display: inline-flex; align-items: center; gap: 8px; font-family: var(--sans); font-size: 12.5px; color: var(--cian); white-space: nowrap; }
+.lectura .rot i { width: 7px; height: 7px; border-radius: 50%; background: var(--cian); box-shadow: 0 0 10px var(--cian); animation: latir 1.6s ease-in-out infinite; }
+.lectura .rot b { font-weight: 500; }
+.lectura.mal { background: rgba(255, 107, 134, .07); border-color: rgba(255, 107, 134, .3); }
+.lectura.mal .rot { color: var(--error); }
+.lectura.mal .rot i { background: var(--error); box-shadow: 0 0 10px var(--error); }
+.lectura .no-leo { font-family: var(--sans); font-size: 14px; color: #ffc2cd; }
+.lectura .ojo { margin-left: 14px; font-size: 13px; color: #ffd98a; }
+@keyframes latir { 50% { opacity: .35; transform: scale(.8); } }
+.ejercicio.marcar { animation: sacudir .45s ease; }
+@keyframes sacudir { 20% { transform: translateX(-7px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(2px); } }
+
+/* Pista después de calificar */
+.pista { margin-top: 14px; padding: 14px 16px; border-radius: 12px; background: rgba(42, 120, 255, .1); border: 1px solid rgba(120, 200, 255, .22);
+  color: var(--hielo); font-size: 15px; line-height: 1.55; animation: aparecer .6s var(--ease) both; }
+.pista .rot { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--cian); margin-bottom: 6px; }
+.pista .rot i { width: 7px; height: 7px; border-radius: 50%; background: var(--cian); box-shadow: 0 0 10px var(--cian); }
+
+/* Barra de progreso: cada segmento lleva a su ejercicio */
+#prog-seg i { cursor: pointer; transition: height .2s; }
+#prog-seg i:hover { height: 6px; }
+
+/* Aviso de avance recuperado */
+.borrador { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 18px; padding: 12px 16px;
+  border-radius: 14px; background: rgba(66, 223, 255, .07); border: 1px solid rgba(66, 223, 255, .2); color: var(--hielo); font-size: 14.5px; }
+
+/* Notificaciones de sistema, arriba a la derecha */
+.notif { position: fixed; top: 18px; right: 18px; z-index: 70; display: grid; gap: 10px; justify-items: end; pointer-events: none; }
+.aviso-sis { display: flex; align-items: center; gap: 10px; padding: 11px 16px 11px 13px; border-radius: 999px; max-width: min(86vw, 380px);
+  background: rgba(7, 18, 38, .88); backdrop-filter: blur(10px); border: 1px solid rgba(120, 200, 255, .22);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .45), 0 0 24px rgba(42, 120, 255, .18); color: var(--frio); font-size: 13.5px;
+  opacity: 0; transform: translateY(-10px) scale(.97); transition: opacity .45s var(--ease), transform .45s var(--ease); }
+.aviso-sis.dentro { opacity: 1; transform: none; }
+.aviso-sis i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--cian); box-shadow: 0 0 12px var(--cian); }
+.aviso-sis.ok i { background: #5BF0B0; box-shadow: 0 0 12px #5BF0B0; }
+.aviso-sis.alerta i { background: #ffc857; box-shadow: 0 0 12px #ffc857; }
+@media (max-width: 760px) { .notif { top: 10px; right: 10px; left: 10px; justify-items: center; } }
+
+/* Consola del profesor: estadísticas por ejercicio */
+.est-lista { display: grid; gap: 12px; }
+.est-fila { display: grid; grid-template-columns: 150px 1fr; gap: 22px; align-items: center; padding: 18px 20px; border-radius: 16px;
+  background: rgba(7, 18, 38, .72); backdrop-filter: blur(8px); border: 1px solid rgba(120, 200, 255, .12); }
+.est-fila.sin { opacity: .6; }
+.est-pct { display: grid; gap: 6px; }
+.est-pct b { font-family: var(--num); font-size: 30px; font-weight: 400; color: var(--c); line-height: 1; }
+.est-pct i { height: 4px; border-radius: 4px; background: rgba(113, 132, 158, .25); position: relative; overflow: hidden; }
+.est-pct i::after { content: ""; position: absolute; inset: 0; width: var(--v); background: var(--c); box-shadow: 0 0 10px var(--c); border-radius: 4px; }
+.est-pct span { font-size: 12px; color: var(--gris); }
+.est-ej { color: var(--frio); font-size: 15.5px; }
+.est-datos { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; font-size: 13px; color: var(--gris); }
+.est-datos code { color: var(--hielo); }
+.est-alerta { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 14px 18px; border-radius: 14px;
+  background: rgba(255, 107, 134, .08); border: 1px solid rgba(255, 107, 134, .28); color: var(--frio); font-size: 14.5px; }
+.est-alerta i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--error); box-shadow: 0 0 12px var(--error); }
+@media (max-width: 760px) { .est-fila { grid-template-columns: 1fr; gap: 12px; padding: 16px; } }
+.lectura.vacia { display: none; }
+.ejercicio[data-tipo="opcion"] .lectura { display: none; }
+.notif { top: 84px; }
+@media (max-width: 760px) { .notif { top: 64px; } }

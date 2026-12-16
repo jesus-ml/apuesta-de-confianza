@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mathjs@13.2.0/lib/browser/math.js"></script>
-<link rel="stylesheet" href="practica.css?v=20261216b">
+<link rel="stylesheet" href="practica.css?v=20261216c">
 <script>
 // Antes de pintar nada: la página arranca en negro y se decide si toca la intro.
 (function () { var h = document.documentElement; h.classList.add("cargando");
@@ -117,6 +117,7 @@
       <div id="ejercicios"></div>
     </div>
     <div class="acciones" id="acc-calificar"><button class="btn pri" id="b-calificar">Revisar mis respuestas</button><span class="aviso" id="aviso-vacias" role="status"></span></div>
+    <div class="borrador oculto" id="borrador"><span>Recuperamos tu avance de la vez pasada.</span><button type="button" class="btn chico" id="b-nuevos">Empezar con números nuevos</button></div>
     <div class="cierre oculto" id="final">
       <div class="mod-id">Intento registrado</div>
       <h2 class="titular" id="f-titulo"></h2>
@@ -128,12 +129,13 @@
   </section>
 </div>
 
+<div class="notif" id="notif" role="status" aria-live="polite"></div>
 <div class="teclado oculto" id="teclado" aria-label="Símbolos matemáticos"></div>
 
 <script type="module">
-import { auth, db, ref, get, set, update, push, serverTimestamp, onAuthStateChanged, esAdmin, entrarGoogle, salir, conGoogle, esc, conFormulas, tex, ordenar } from "./fb.js?v=20261216b";
-import { armarIntento, revisar, respuestaTex, aTex, opcionCorrecta } from "./motor.js?v=20261216b";
-import { modulo, mosaico, torres } from "./escena.js?v=20261216b";
+import { auth, db, ref, get, set, update, push, serverTimestamp, onAuthStateChanged, esAdmin, entrarGoogle, salir, conGoogle, esc, conFormulas, tex, ordenar } from "./fb.js?v=20261216c";
+import { armarIntento, revisar, respuestaTex, aTex, opcionCorrecta, diagnosticar } from "./motor.js?v=20261216c";
+import { modulo, mosaico, torres } from "./escena.js?v=20261216c";
 torres(document.getElementById("torres"));
 mosaico(document.getElementById("mosaico"));
 
@@ -260,6 +262,59 @@ const VISTAS = ["v-login", "v-registro", "v-materias", "v-temas", "v-practica"];
 const destapar = () => { const h = document.documentElement; if (!h.classList.contains("cargando")) return; h.classList.remove("cargando"); h.classList.add("destapando"); setTimeout(() => h.classList.remove("destapando"), 900); };
 const ver = (v) => { destapar(); VISTAS.forEach((x) => $(x).classList.toggle("oculto", x !== v)); document.body.classList.toggle("en-acceso", v === "v-login"); scrollTo(0, 0); };
 const dos = (n) => String(n).padStart(2, "0");
+
+// ---------- Avisos de sistema (esquina superior, como notificación de consola) ----------
+function avisar(texto, tipo = "") {
+  const n = document.createElement("div");
+  n.className = "aviso-sis " + tipo; n.innerHTML = `<i></i><span>${texto}</span>`;
+  $("notif").appendChild(n);
+  requestAnimationFrame(() => n.classList.add("dentro"));
+  setTimeout(() => { n.classList.remove("dentro"); setTimeout(() => n.remove(), 600); }, 3800);
+}
+
+// ---------- Avance guardado en el teléfono (por si se bloquea la pantalla o se recarga) ----------
+const LS = { get: (k) => { try { return JSON.parse(localStorage.getItem(k) || "null", (_, v) => v === "__inf" ? Infinity : v === "__-inf" ? -Infinity : v); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v, (_, x) => x === Infinity ? "__inf" : x === -Infinity ? "__-inf" : x)); return true; } catch { return false; } },
+  del: (k) => { try { localStorage.removeItem(k); } catch {} } };
+const claveBorrador = () => `quantix:avance:${usuario?.uid}:${mid}:${tid}`;
+let tGuardar = null, ultimoAvisoGuardado = 0;
+function guardarAvance() {
+  if (calificado || !actual.length || !usuario) return;
+  clearTimeout(tGuardar);
+  tGuardar = setTimeout(() => {
+    acreditar();
+    const resp = actual.map((_, i) => entradas(i));
+    if (resp.every((r) => r.every((v) => !String(v).trim()))) return LS.del(claveBorrador());
+    LS.set(claveBorrador(), { v: 1, cuando: Date.now(), plantillas: actual.map((a) => ({ id: a.id, ej: a.ej })), resp, tiempos,
+      activoMs: Date.now() - inicio - fueraMs, fueraMs, salidas, teclaImpr });
+    if (Date.now() - ultimoAvisoGuardado > 60000) { ultimoAvisoGuardado = Date.now(); avisar("Avance guardado en este dispositivo"); }
+  }, 600);
+}
+addEventListener("pagehide", () => { if (tGuardar) { clearTimeout(tGuardar); tGuardar = null; } if (!calificado && actual.length && usuario) { const resp = actual.map((_, i) => entradas(i)); if (resp.some((r) => r.some((v) => String(v).trim()))) LS.set(claveBorrador(), { v: 1, cuando: Date.now(), plantillas: actual.map((a) => ({ id: a.id, ej: a.ej })), resp, tiempos, activoMs: Date.now() - inicio - fueraMs, fueraMs, salidas, teclaImpr }); } });
+
+// ---------- Intentos que no alcanzaron a subir: se guardan aquí y se envían cuando vuelve la conexión ----------
+const clavePend = () => `quantix:pendientes:${usuario?.uid}`;
+const pendientes = () => LS.get(clavePend()) || [];
+const quitarPendiente = (k) => LS.set(clavePend(), pendientes().filter((x) => x.k !== k));
+let enviando = false;
+async function enviarPendientes() {
+  if (enviando || !usuario) return;
+  const lista = pendientes(); if (!lista.length) return;
+  enviando = true;
+  let enviados = 0;
+  for (const p of lista) {
+    try {
+      await Promise.race([set(ref(db, p.ruta + "/" + p.k), { ...p.datos, t: serverTimestamp() }), new Promise((_, no) => setTimeout(() => no(new Error("tiempo")), 12000))]);
+      quitarPendiente(p.k); enviados++;
+    } catch (e) {
+      if (String(e.code || e.message).toLowerCase().includes("permission")) quitarPendiente(p.k); // ya estaba guardado
+      else break;
+    }
+  }
+  enviando = false;
+  if (enviados) avisar(enviados === 1 ? "Se envió a tu profe el intento que estaba pendiente" : `Se enviaron ${enviados} intentos pendientes a tu profe`, "ok");
+}
+addEventListener("online", () => enviarPendientes());
 let perfil = {}, usuario = null, materias = {}, todosTemas = {}, temas = {}, mid = null, tid = null, actual = [], inicio = 0, calificado = false;
 
 $("b-google").onclick = async () => {
@@ -271,7 +326,8 @@ $("inicio").onclick = () => usuario && perfil?.confirmado && mostrarMaterias();
 $("m-materias").onclick = $("m-materias2").onclick = () => mostrarMaterias();
 $("m-temas").onclick = () => mostrarTemas(mid);
 $("b-volver").onclick = () => mostrarTemas(mid);
-$("b-otra").onclick = () => practicar(tid);
+$("b-otra").onclick = () => practicar(tid, true);
+$("b-nuevos").onclick = () => practicar(tid, true);
 
 onAuthStateChanged(auth, async (u) => {
   if (!conGoogle(u)) {
@@ -296,6 +352,7 @@ onAuthStateChanged(auth, async (u) => {
   marcaDeAgua(perfil.nombre, u.email || "");
   const [sm, st] = await Promise.all([get(ref(db, "practica/materias")), get(ref(db, "practica/temas"))]);
   materias = sm.val() || {}; todosTemas = st.val() || {};
+  enviarPendientes();
   if (!perfil.confirmado) return pedirNombre();
   entrar();
 });
@@ -371,7 +428,7 @@ function mostrarTemas(id) {
   ver("v-temas");
 }
 
-function practicar(id) {
+function practicar(id, nuevos = false) {
   tid = id;
   const t = temas[id];
   const pos = visibles(temas).findIndex(([k]) => k === id) + 1;
@@ -380,11 +437,15 @@ function practicar(id) {
   $("t-codigo").textContent = "Sesión de práctica, tema " + (pos || 1);
   $("m-temas").textContent = materias[mid]?.nombre || "";
   history.replaceState(null, "", "?m=" + encodeURIComponent(mid) + "&t=" + encodeURIComponent(id));
-  try { actual = armarIntento(t.plantillas, Math.max(1, Math.min(30, Number(t.nEj) || 5))); }
+  const previo = nuevos ? null : LS.get(claveBorrador());
+  if (nuevos) LS.del(claveBorrador());
+  const vigente = previo && previo.v === 1 && Date.now() - previo.cuando < 7 * 864e5 && previo.plantillas?.length && previo.plantillas.every((x) => t.plantillas?.[x.id]);
+  if (previo && !vigente) LS.del(claveBorrador());
+  try { actual = vigente ? previo.plantillas.map((x) => ({ id: x.id, pl: t.plantillas[x.id], ej: x.ej })) : armarIntento(t.plantillas, Math.max(1, Math.min(30, Number(t.nEj) || 5))); }
   catch (e) { actual = []; $("ejercicios").innerHTML = `<div class="vacio">Este tema tiene un error en sus plantillas. Avísale a tu profe.</div>`; }
   if (actual.length) {
     $("ejercicios").innerHTML = actual.map(({ ej }, i) => `
-      <article class="ejercicio" id="ej${i}" style="animation-delay:${i * 90}ms">
+      <article class="ejercicio" id="ej${i}" data-tipo="${ej.tipo}" style="animation-delay:${i * 90}ms">
         <div class="idx"><strong>${dos(i + 1)}</strong><span id="st${i}">Pendiente</span></div>
         <div>
           <div class="enun">${conFormulas(ej.enunciado)}</div>
@@ -393,8 +454,9 @@ function practicar(id) {
           : `<div class="campos">${ej.campos.map((c, k) => `
             <label class="campo-linea"><span class="rot">${c ? tex(c) + " =" : ej.tipo === "intervalo" ? "Intervalo" : ej.tipo === "desigualdad" ? "Desigualdad" : "Respuesta"}<button type="button" class="mostrar-simbolos" tabindex="-1">Símbolos</button></span>
               <span class="marco"><input data-i="${i}" data-k="${k}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="next" placeholder="${ej.tipo === "intervalo" ? "por ejemplo [-2, 5)" : ej.tipo === "desigualdad" ? "por ejemplo -2 <= x < 5" : "escribe aquí"}"></span></label>`).join("")}</div>`}
-          <div class="lectura vacia" id="vp${i}"><span class="rot">Lectura</span><span class="val"></span></div>
+          <div class="lectura vacia" id="vp${i}" aria-live="polite"><span class="rot"><i></i><b>Así lo leo</b></span><span class="val"></span></div>
           <div class="veredicto oculto" id="fb${i}"></div>
+          <div class="pista oculto" id="pi${i}"></div>
         </div>
       </article>`).join("");
     $("ejercicios").querySelectorAll(".op").forEach((b) => b.onclick = () => {
@@ -402,18 +464,37 @@ function practicar(id) {
       const caja = b.parentElement;
       caja.querySelectorAll(".op").forEach((x) => x.setAttribute("aria-pressed", x === b));
       caja.querySelector("input").value = b.dataset.k;
-      progreso();
+      progreso(); guardarAvance();
     });
     $("ejercicios").querySelectorAll("input:not([type=hidden])").forEach((inp) => {
-      inp.oninput = () => { previa(+inp.dataset.i); progreso(); };
+      inp.oninput = () => { previa(+inp.dataset.i); progreso(); guardarAvance(); };
       inp.onfocus = () => $("ej" + inp.dataset.i).classList.add("activo");
       inp.onblur = () => $("ej" + inp.dataset.i).classList.remove("activo");
       inp.onkeydown = (e) => { if (e.key === "Enter") { const todos = [...$("ejercicios").querySelectorAll("input:not([type=hidden])")]; const s = todos[todos.indexOf(inp) + 1]; s ? s.focus() : $("b-calificar").focus(); } };
     });
   }
-  $("prog-seg").innerHTML = actual.map(() => "<i></i>").join("");
+  lecturas.length = 0;
+  $("prog-seg").innerHTML = actual.map((_, i) => `<i data-i="${i}" title="Ejercicio ${i + 1}"></i>`).join("");
+  $("prog-seg").querySelectorAll("i").forEach((s) => s.onclick = () => {
+    const c = $("ej" + s.dataset.i); c.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(() => c.querySelector("input:not([type=hidden]), .op")?.focus({ preventScroll: true }), 450);
+  });
   calificado = false; inicio = Date.now(); salidas = 0; teclaImpr = 0; velar(false);
   tiempos = actual.map(() => 0); activo = null; marcaT = Date.now(); fueraDesde = null; fueraMs = 0;
+  $("borrador").classList.add("oculto");
+  if (vigente) {
+    previo.resp.forEach((r, i) => {
+      const caja = $("ej" + i); if (!caja) return;
+      const ins = caja.querySelectorAll("input");
+      r.forEach((v, k) => { if (ins[k]) ins[k].value = v; });
+      if (actual[i].ej.tipo === "opcion" && String(r[0]).trim() !== "") caja.querySelectorAll(".op").forEach((b) => b.setAttribute("aria-pressed", b.dataset.k === String(r[0])));
+      previa(i);
+    });
+    tiempos = actual.map((_, i) => previo.tiempos?.[i] || 0);
+    inicio = Date.now() - (previo.activoMs || 0); fueraMs = previo.fueraMs || 0; salidas = previo.salidas || 0; teclaImpr = previo.teclaImpr || 0;
+    $("borrador").classList.remove("oculto");
+    setTimeout(() => avisar("Recuperamos tu avance: tus respuestas siguen aquí", "ok"), 500);
+  }
   $("acc-calificar").classList.toggle("oculto", !actual.length);
   $("b-calificar").disabled = false; $("aviso-vacias").textContent = ""; $("b-calificar").dataset.confirma = "";
   $("final").classList.add("oculto");
@@ -432,26 +513,46 @@ function progreso() {
     const ok = contestado(i); if (ok) n++;
     if (!calificado) {
       $("ej" + i).classList.toggle("respondido", ok);
-      $("st" + i).textContent = ok ? "Respondido" : "Pendiente";
+      $("st" + i).textContent = ok ? (lecturas[i]?.ok === false ? "Revisa la notación" : "Respondido") : "Pendiente";
       $("prog-seg").children[i]?.classList.toggle("lleno", ok);
     }
   });
   $("prog-num").textContent = dos(n) + "/" + dos(actual.length);
 }
 
+// Lectura en vivo: muestra cómo entendió la página lo que se escribió, o por qué no lo entiende.
+const lecturas = [];
 function previa(i) {
+  const ej = actual[i].ej, caja = $("vp" + i);
+  if (ej.tipo === "opcion") { lecturas[i] = { ok: true }; return; }
+  let ok = true, aviso = "";
   const partes = entradas(i).map((v, k) => {
-    if (!v.trim()) return "";
-    const t = aTex(v);
-    const c = actual[i].ej.campos[k];
-    return t ? tex((c ? c + " = " : "") + t) : `<span style="color:var(--error);font-size:14px">No se puede leer esa expresión</span>`;
+    const d = diagnosticar(ej, v);
+    if (d.vacio) return "";
+    if (!d.ok) { ok = false; return `<span class="no-leo">${esc(d.msg)}</span>`; }
+    if (d.aviso) aviso = d.aviso;
+    const c = ej.campos[k];
+    return tex((c ? c + " = " : "") + d.tex);
   }).filter(Boolean);
-  $("vp" + i).querySelector(".val").innerHTML = partes.join("&emsp;");
-  $("vp" + i).classList.toggle("vacia", !partes.length);
+  lecturas[i] = { ok };
+  caja.querySelector(".val").innerHTML = partes.join("&emsp;") + (aviso && ok ? `<span class="ojo">${esc(aviso)}</span>` : "");
+  caja.querySelector(".rot b").textContent = ok ? "Así lo leo" : "No lo entiendo";
+  caja.classList.toggle("vacia", !partes.length);
+  caja.classList.toggle("mal", !ok);
+  $("ej" + i).classList.toggle("ilegible", !ok);
+  if (ok) $("ej" + i).classList.remove("marcar");
 }
 
 $("b-calificar").onclick = async () => {
   if (calificado) return;
+  actual.forEach((_, i) => previa(i));
+  const ileg = actual.map((_, i) => i).filter((i) => lecturas[i] && !lecturas[i].ok);
+  if (ileg.length) {
+    ileg.forEach((i) => { const c = $("ej" + i); c.classList.remove("marcar"); void c.offsetWidth; c.classList.add("marcar"); });
+    $("aviso-vacias").textContent = ileg.length === 1 ? `No entiendo lo que escribiste en el ejercicio ${ileg[0] + 1}. Corrígelo antes de revisar.` : `Hay ${ileg.length} respuestas que no entiendo (ejercicios ${ileg.map((i) => i + 1).join(", ")}). Corrígelas antes de revisar.`;
+    $("ej" + ileg[0]).scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
   const vacias = actual.filter((_, i) => entradas(i).some((v) => !v.trim())).length;
   if (vacias && !$("b-calificar").dataset.confirma) {
     $("aviso-vacias").textContent = `Faltan ${vacias} por contestar. Para revisar así, vuelve a tocar el botón.`;
@@ -477,17 +578,32 @@ $("b-calificar").onclick = async () => {
     const correcta = esOp ? (ej.opciones[opcionCorrecta(ej)] || "") : respuestaTex(ej);
     fb.innerHTML = ok ? `<span class="rot">Correcto</span>`
       : `<span class="rot">Incorrecto</span>` + (mostrar ? `<span class="esperado">${esOp ? "Respuesta" : "Valor esperado"}&ensp;${esOp ? conFormulas(correcta) : tex(correcta)}</span>` : "");
+    if (!ok && ej.pista) { const pi = $("pi" + i); pi.innerHTML = `<span class="rot"><i></i>Pista</span><div>${conFormulas(ej.pista)}</div>`; setTimeout(() => pi.classList.remove("oculto"), 300 + i * 140); }
     const item = { e: ej.enunciado.slice(0, 600), r: (esOp ? (ej.opciones[+ent[0]] ?? "") : ent.join(" ; ")).slice(0, 200), c: correcta.slice(0, 300), ok, s: Math.round((tiempos[i] || 0) / 1000) };
+    if (actual[i].id) item.p = String(actual[i].id).slice(0, 60);
     if (esOp) item.op = true;
     return item;
   });
   const total = actual.length;
   const cal = Math.round((aciertos / total) * 100) / 10;
-  try {
-    await push(ref(db, `practica/intentos/${usuario.uid}/${mid}/${tid}`), { t: serverTimestamp(), aciertos, total, cal, seg: Math.round((Date.now() - inicio) / 1000), segFuera: Math.round(fueraMs / 1000), salidas, teclaImpr, items });
+  LS.del(claveBorrador()); $("borrador").classList.add("oculto");
+  const ruta = `practica/intentos/${usuario.uid}/${mid}/${tid}`;
+  const datos = { aciertos, total, cal, seg: Math.round((Date.now() - inicio) / 1000), segFuera: Math.round(fueraMs / 1000), salidas, teclaImpr, items };
+  const k = push(ref(db, ruta)).key;
+  LS.set(clavePend(), [...pendientes(), { k, ruta, datos, cuando: Date.now() }]);
+  $("f-texto").textContent = "Enviando tu intento…";
+  const envio = set(ref(db, ruta + "/" + k), { ...datos, t: serverTimestamp() });
+  envio.then(() => {
+    quitarPendiente(k);
     $("f-texto").textContent = "Tu profe ya recibió este intento. Si quieres, vuelve a intentarlo: los números cambian.";
-  } catch (e) {
-    $("f-texto").textContent = "Ojo: no se pudo guardar este intento (" + (e.code || e.message) + "). Revisa tu conexión e inténtalo otra vez.";
+  }).catch((e) => {
+    if (String(e.code || e.message).toLowerCase().includes("permission")) { quitarPendiente(k); $("f-texto").textContent = "No se pudo guardar este intento (permiso denegado). Avísale a tu profe."; }
+  });
+  const aTiempo = await Promise.race([envio.then(() => true, () => true), new Promise((r) => setTimeout(() => r(false), 6000))]);
+  if (!aTiempo) {
+    $("f-texto").textContent = "Sin conexión por ahora. Tu intento quedó guardado en este dispositivo y se enviará solo en cuanto vuelva el internet.";
+    avisar("Sin conexión: el intento se enviará solo", "alerta");
+    envio.then(() => avisar("Listo: tu intento ya le llegó a tu profe", "ok"), () => {});
   }
   const r = aciertos / total;
   $("f-titulo").innerHTML = r === 1 ? "Todo <em>correcto.</em>" : r >= .6 ? "Vas <em>muy bien.</em>" : "Sigue <em>practicando.</em>";

@@ -19,83 +19,96 @@
           "variables": "a = entero(-9, 4)\nb = a + entero(2, 9)\nk = entero(0, 3)\nci = (k == 0 or k == 2) ? 1 : 0\ncd = (k == 0 or k == 3) ? 1 : 0\nr = k == 0 ? 1 : (k == 1 ? 0 : 2)",
           "tipo": "opcion",
           "opciones": "Abierto; Cerrado; Semiabierto; Semirrecta",
-          "respuesta": "r"
+          "respuesta": "r",
+          "pista": "Fíjate en los dos extremos: corchete en ambos es cerrado, paréntesis en ambos es abierto, y uno de cada uno es semiabierto."
         },
         "s2-semirrecta": {
           "enunciado": "Clasifica $[[intervalo(lo, hi, ci, cd)]]$ e indica qué extremo finito tiene.",
           "variables": "lado = entero(0, 1)\nv = entero(-9, 9)\ncc = entero(0, 1)\nlo = lado == 0 ? -Infinity : v\nhi = lado == 0 ? v : Infinity\nci = lado == 0 ? 0 : cc\ncd = lado == 0 ? cc : 0\nr = cc == 1 ? 0 : 1",
           "tipo": "opcion",
           "opciones": "Semirrecta cerrada en $[[v]]$; Semirrecta abierta en $[[v]]$; Intervalo cerrado; Intervalo abierto",
-          "respuesta": "r"
+          "respuesta": "r",
+          "pista": "Una semirrecta tiene un extremo infinito. Es cerrada si su extremo finito, $[[v]]$, lleva corchete."
         },
         "s2-extremos": {
           "enunciado": "¿Qué extremos pertenecen al intervalo $[[intervalo(a, b, ci, cd)]]$?",
           "variables": "a = entero(-9, 4)\nb = a + entero(3, 9)\nci = entero(0, 1)\ncd = entero(0, 1)\nr = (ci == 1 and cd == 1) ? 0 : (ci == 1 ? 1 : (cd == 1 ? 2 : 3))",
           "tipo": "opcion",
           "opciones": "Los dos; Solo $[[a]]$; Solo $[[b]]$; Ninguno",
-          "respuesta": "r"
+          "respuesta": "r",
+          "pista": "Un extremo pertenece al intervalo solo si de su lado hay corchete, «[» o «]»."
         },
         "s2-pertenece": {
           "enunciado": "¿El número $[[n]]$ pertenece a $[[intervalo(a, b, ci, cd)]]$?",
           "variables": "a = entero(-9, 4)\nb = a + entero(3, 9)\nci = entero(0, 1)\ncd = entero(0, 1)\nw = entero(0, 3)\nn = w == 0 ? a : (w == 1 ? b : (w == 2 ? a + 1 : b + 1))\nr = ((w == 0 and ci == 1) or (w == 1 and cd == 1) or w == 2) ? 0 : 1",
           "tipo": "opcion",
           "opciones": "Sí; No",
-          "respuesta": "r"
+          "respuesta": "r",
+          "pista": "Compara $[[n]]$ con los extremos $[[a]]$ y $[[b]]$. Si coincide con uno de ellos, revisa si de ese lado hay corchete."
         },
         "s3-doble": {
           "enunciado": "Escribe en notación de intervalo: $[[desig(a, b, ci, cd)]]$",
           "variables": "a = entero(-9, 4)\nb = a + entero(3, 9)\nci = entero(0, 1)\ncd = entero(0, 1)",
           "tipo": "intervalo",
-          "respuesta": "a; b; ci; cd"
+          "respuesta": "a; b; ci; cd",
+          "pista": "El signo $\\le$ significa que el extremo sí está incluido y se escribe con corchete; el signo $<$ se escribe con paréntesis."
         },
         "s3-simple": {
           "enunciado": "Escribe en notación de intervalo: $[[desig(lo, hi, ci, cd)]]$",
           "variables": "lado = entero(0, 1)\nv = entero(-9, 9)\ncc = entero(0, 1)\nlo = lado == 0 ? -Infinity : v\nhi = lado == 0 ? v : Infinity\nci = lado == 0 ? 0 : cc\ncd = lado == 0 ? cc : 0",
           "tipo": "intervalo",
-          "respuesta": "lo; hi; ci; cd"
+          "respuesta": "lo; hi; ci; cd",
+          "pista": "Si la desigualdad no tiene límite por un lado, ese extremo es $\\infty$ o $-\\infty$, y el infinito siempre va con paréntesis."
         },
         "s3-a-desig": {
           "enunciado": "Escribe la desigualdad equivalente a $x \\in [[intervalo(lo, hi, ci, cd)]]$",
           "variables": "t = entero(0, 2)\nv = entero(-9, 3)\nw = v + entero(2, 9)\nlo = t == 1 ? -Infinity : v\nhi = t == 2 ? Infinity : w\nci = t == 1 ? 0 : entero(0, 1)\ncd = t == 2 ? 0 : entero(0, 1)",
           "tipo": "desigualdad",
-          "respuesta": "lo; hi; ci; cd"
+          "respuesta": "lo; hi; ci; cd",
+          "pista": "El corchete se traduce en $\\le$ y el paréntesis en $<$. Si un extremo es infinito, solo queda una desigualdad."
         },
         "s3-recta": {
           "enunciado": "Escribe el intervalo que está representado en la recta real: {recta:[[a]],[[b]],[[ci]],[[cd]]}",
           "variables": "a = entero(-7, 2)\nb = a + entero(2, 7)\nci = entero(0, 1)\ncd = entero(0, 1)",
           "tipo": "intervalo",
-          "respuesta": "a; b; ci; cd"
+          "respuesta": "a; b; ci; cd",
+          "pista": "Un punto relleno indica que el extremo está incluido (corchete); un punto vacío, que no lo está (paréntesis)."
         },
         "s6-creciente": {
           "enunciado": "Si $x \\in [[intervalo(lo, hi, ci, cd)]]$, ¿en qué intervalo está $[[coef(m)]]x [[signo(c)]]$?",
           "variables": "lo = entero(-6, 3)\nhi = lo + entero(2, 8)\nci = entero(0, 1)\ncd = entero(0, 1)\nm = entero(2, 6)\nc = enteroNo0(-9, 9)\nlo2 = m > 0 ? m*lo + c : m*hi + c\nhi2 = m > 0 ? m*hi + c : m*lo + c\nci2 = m > 0 ? ci : cd\ncd2 = m > 0 ? cd : ci",
           "tipo": "intervalo",
-          "respuesta": "lo2; hi2; ci2; cd2"
+          "respuesta": "lo2; hi2; ci2; cd2",
+          "pista": "Aplica la operación a cada extremo: multiplica por $[[m]]$ y luego suma $[[c]]$. Como $[[m]]$ es positivo, el orden de los extremos se conserva."
         },
         "s6-decreciente": {
           "enunciado": "Si $x \\in [[intervalo(lo, hi, ci, cd)]]$, ¿en qué intervalo está $[[coef(m)]]x [[signo(c)]]$?",
           "variables": "lo = entero(-6, 3)\nhi = lo + entero(2, 8)\nci = entero(0, 1)\ncd = entero(0, 1)\nm = -entero(2, 5)\nc = enteroNo0(-9, 9)\nlo2 = m > 0 ? m*lo + c : m*hi + c\nhi2 = m > 0 ? m*hi + c : m*lo + c\nci2 = m > 0 ? ci : cd\ncd2 = m > 0 ? cd : ci",
           "tipo": "intervalo",
-          "respuesta": "lo2; hi2; ci2; cd2"
+          "respuesta": "lo2; hi2; ci2; cd2",
+          "pista": "Multiplica cada extremo por $[[m]]$ y luego suma $[[c]]$. Al multiplicar por un negativo, los extremos se intercambian y los corchetes también."
         },
         "s6-resta": {
           "enunciado": "Si $x \\in [[intervalo(lo, hi, ci, cd)]]$, ¿en qué intervalo está $[[c]] - [[coef(k)]]x$?",
           "variables": "lo = entero(-5, 3)\nhi = lo + entero(2, 7)\nci = entero(0, 1)\ncd = entero(0, 1)\nk = entero(2, 6)\nc = entero(1, 9)\nm = -k\nlo2 = m > 0 ? m*lo + c : m*hi + c\nhi2 = m > 0 ? m*hi + c : m*lo + c\nci2 = m > 0 ? ci : cd\ncd2 = m > 0 ? cd : ci",
           "tipo": "intervalo",
-          "respuesta": "lo2; hi2; ci2; cd2"
+          "respuesta": "lo2; hi2; ci2; cd2",
+          "pista": "$[[c]] - [[coef(k)]]x$ es multiplicar por $-[[k]]$ y sumar $[[c]]$. Por el signo negativo, el intervalo se voltea: el extremo izquierdo pasa a la derecha."
         },
         "s6-semirrecta": {
           "enunciado": "Si $x \\in [[intervalo(lo, hi, ci, cd)]]$, ¿en qué intervalo está $[[coef(m)]]x [[signo(c)]]$?",
           "variables": "lado = entero(0, 1)\nv = entero(-6, 6)\ncc = entero(0, 1)\nlo = lado == 0 ? -Infinity : v\nhi = lado == 0 ? v : Infinity\nci = lado == 0 ? 0 : cc\ncd = lado == 0 ? cc : 0\nm = enteroNo0(-5, 5)\nc = enteroNo0(-9, 9)\nlo2 = m > 0 ? m*lo + c : m*hi + c\nhi2 = m > 0 ? m*hi + c : m*lo + c\nci2 = m > 0 ? ci : cd\ncd2 = m > 0 ? cd : ci",
           "condicion": "m != 1 and m != -1",
           "tipo": "intervalo",
-          "respuesta": "lo2; hi2; ci2; cd2"
+          "respuesta": "lo2; hi2; ci2; cd2",
+          "pista": "Transforma solo el extremo finito: $([[m]])\\cdot([[v]]) + ([[c]])$. Si el número que multiplica es negativo, la semirrecta cambia de lado."
         },
         "s6-fraccion": {
           "enunciado": "Si $x \\in [[intervalo(lo, hi, ci, cd)]]$, ¿en qué intervalo está $\\dfrac{x}{[[k]]} [[signo(c)]]$?",
           "variables": "k = elegir(2, 3, 4)\nlo = k*entero(-4, 1)\nhi = lo + k*entero(1, 4)\nci = entero(0, 1)\ncd = entero(0, 1)\nc = enteroNo0(-6, 6)\nm = 1/k\nlo2 = m > 0 ? m*lo + c : m*hi + c\nhi2 = m > 0 ? m*hi + c : m*lo + c\nci2 = m > 0 ? ci : cd\ncd2 = m > 0 ? cd : ci",
           "tipo": "intervalo",
-          "respuesta": "lo2; hi2; ci2; cd2"
+          "respuesta": "lo2; hi2; ci2; cd2",
+          "pista": "Divide cada extremo entre $[[k]]$ y después súmale $[[c]]$. Como $[[k]]$ es positivo, el orden de los extremos no cambia."
         }
       }
     }
